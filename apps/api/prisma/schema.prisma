@@ -1,0 +1,22 @@
+// MaintIQ database schema.
+// Phase 1 contains only a technical baseline table. Domain models (organizations,
+// users, assets, investigations, ...) are introduced in later phases via migrations.
+
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Key/value record for platform-level metadata (e.g. schema baseline marker).
+model SystemMetadata {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("system_metadata")
+}
