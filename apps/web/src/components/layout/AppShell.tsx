@@ -1,20 +1,21 @@
 import { useEffect, useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { Activity, Menu, Palette, Wrench } from "lucide-react";
-import { Button, Drawer } from "../ui";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Activity, Home, Menu, Palette } from "lucide-react";
 import { ThemeToggle } from "../../theme/ThemeToggle";
+import { BrandMark } from "../landing/BrandMark";
+import { Button, Drawer } from "../ui";
 
 const NAV = [
+  { to: "/", label: "Public overview", icon: Home },
   { to: "/status", label: "System status", icon: Activity },
   ...(import.meta.env.DEV ? [{ to: "/design-system", label: "Design system", icon: Palette }] : []),
 ];
 
 function Brand() {
   return (
-    <>
-      <span className="brand-mark" aria-hidden="true"><Wrench size={16} /></span>
-      <span className="brand-name">MaintIQ</span>
-    </>
+    <Link to="/" className="pub-brand" aria-label="MaintIQ home">
+      <BrandMark />
+    </Link>
   );
 }
 
