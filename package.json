@@ -4,19 +4,18 @@
   "version": "0.1.0",
   "description": "MaintIQ - industrial intelligence and predictive maintenance platform",
   "engines": { "node": ">=20.11" },
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": ["frontend", "backend", "shared"],
   "scripts": {
     "build": "npm run build -w @maintiq/contracts && npm run build -w @maintiq/api && npm run build -w @maintiq/web",
     "typecheck": "npm run build -w @maintiq/contracts && npm run typecheck -w @maintiq/api && npm run typecheck -w @maintiq/web",
     "test": "npm run test -w @maintiq/contracts --if-present && npm run test -w @maintiq/api && npm run test -w @maintiq/web",
     "dev:api": "npm run dev -w @maintiq/api",
     "dev:web": "npm run dev -w @maintiq/web",
-    "dev:intelligence": "cd services/intelligence && .venv/bin/uvicorn app.main:app --reload --port 8000",
-    "infra:up": "docker compose --env-file .env -f infrastructure/docker-compose.yml up -d --wait",
-    "infra:down": "docker compose --env-file .env -f infrastructure/docker-compose.yml down",
+    "dev:intelligence": "cd ml_service && python -m uvicorn app.main:app --reload --port 8000",
     "db:generate": "npm run generate -w @maintiq/api",
     "db:migrate": "npm run migrate:dev -w @maintiq/api",
     "db:deploy": "npm run migrate:deploy -w @maintiq/api",
+    "db:seed:demo": "npm run seed:demo -w @maintiq/api",
     "verify:infra": "node infrastructure/verify-stack.mjs"
   }
 }

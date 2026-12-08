@@ -1,0 +1,421 @@
+// MaintIQ database schema.
+
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MAINTENANCE_ENGINEER
+  ANALYST
+  VIEWER
+}
+
+enum TokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum MachineCategory {
+  ELECTRIC_MOTOR
+  ROLLING_BEARING
+  OTHER
+}
+
+enum IngestionStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum DiagnosticStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum InvestigationStatus {
+  DRAFT
+  IN_PROGRESS
+  AWAITING_REVIEW
+  APPROVED
+  CLOSED
+}
+
+enum CaseStatus {
+  OPEN
+  RESOLVED
+  CLOSED
+}
+
+enum ReportStatus {
+  DRAFT
+  GENERATED
+  APPROVED
+  ARCHIVED
+}
+
+/// Key/value record for platform-level metadata (e.g. schema baseline marker).
+model SystemMetadata {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("system_metadata")
+}
+
+model Organization {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  memberships OrganizationMembership[]
+  sessions    Session[]
+  auditLogs   AuditLog[]
+  machines    Machine[]
+  sensorUploads SensorUpload[]
+  diagnostics Diagnostic[]
+  documents   Document[]
+  investigations Investigation[]
+  maintenanceCases MaintenanceCase[]
+  reports     Report[]
+
+  @@map("organizations")
+}
+
+model User {
+  id               String    @id @default(uuid()) @db.Uuid
+  email            String    @unique
+  fullName         String    @map("full_name")
+  passwordHash     String    @map("password_hash")
+  emailVerifiedAt  DateTime? @map("email_verified_at")
+  failedLoginCount Int       @default(0) @map("failed_login_count")
+  lockedUntil      DateTime? @map("locked_until")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  memberships OrganizationMembership[]
+  sessions    Session[]
+  tokens      VerificationToken[]
+  auditLogs   AuditLog[]
+  sensorUploads SensorUpload[] @relation("SensorUploadCreator")
+  diagnostics Diagnostic[] @relation("DiagnosticCreator")
+  documents   Document[] @relation("DocumentCreator")
+  investigations Investigation[] @relation("InvestigationCreator")
+  reports     Report[] @relation("ReportCreator")
+
+  @@map("users")
+}
+
+model Permission {
+  id          String @id @default(uuid()) @db.Uuid
+  code        String @unique
+  resource    String
+  action      String
+  description String
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  role         Role   @map("role")
+  permissionId String @map("permission_id") @db.Uuid
+
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([role, permissionId])
+  @@map("role_permissions")
+}
+
+model OrganizationMembership {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  role           Role
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@index([userId])
+  @@map("organization_memberships")
+}
+
+model Session {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  tokenHash      String    @unique @map("token_hash")
+  csrfTokenHash  String    @map("csrf_token_hash")
+  expiresAt      DateTime  @map("expires_at")
+  maxExpiresAt   DateTime  @map("max_expires_at")
+  lastActivityAt DateTime  @default(now()) @map("last_activity_at")
+  revokedAt      DateTime? @map("revoked_at")
+  ipAddress      String?   @map("ip_address")
+  userAgent      String?   @map("user_agent")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([organizationId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model VerificationToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  type       TokenType
+  tokenHash  String    @unique @map("token_hash")
+  expiresAt  DateTime  @map("expires_at")
+  consumedAt DateTime? @map("consumed_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("verification_tokens")
+}
+
+model AuditLog {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String?  @map("organization_id") @db.Uuid
+  userId         String?  @map("user_id") @db.Uuid
+  sessionId      String?  @map("session_id") @db.Uuid
+  action         String
+  resourceType   String?  @map("resource_type")
+  resourceId     String?  @map("resource_id")
+  outcome        String
+  ipAddress      String?  @map("ip_address")
+  userAgent      String?  @map("user_agent")
+  requestId      String?  @map("request_id")
+  metadata       Json?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([userId, createdAt])
+  @@map("audit_logs")
+}
+
+model Machine {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  name           String
+  externalId     String?         @map("external_id")
+  category       MachineCategory
+  manufacturer   String?
+  model          String?
+  serialNumber   String?         @map("serial_number")
+  location       String?
+  criticality    Int             @default(3)
+  metadata       Json?
+  archivedAt     DateTime?       @map("archived_at")
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  organization      Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  sensorUploads     SensorUpload[]
+  diagnostics       Diagnostic[]
+  investigations    Investigation[]
+  maintenanceCases  MaintenanceCase[]
+
+  @@unique([organizationId, externalId])
+  @@index([organizationId, archivedAt, createdAt])
+  @@index([organizationId, category])
+  @@map("machines")
+}
+
+model SensorUpload {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  machineId      String          @map("machine_id") @db.Uuid
+  uploadedById   String          @map("uploaded_by_id") @db.Uuid
+  fileName       String          @map("file_name")
+  storageKey     String          @unique @map("storage_key")
+  contentType    String          @map("content_type")
+  byteSize       Int             @map("byte_size")
+  checksum       String?
+  status         IngestionStatus @default(PENDING)
+  metadata       Json?
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  machine      Machine      @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  uploadedBy   User         @relation("SensorUploadCreator", fields: [uploadedById], references: [id], onDelete: Restrict)
+  diagnostics  Diagnostic[]
+
+  @@index([organizationId, machineId, createdAt])
+  @@index([organizationId, status])
+  @@map("sensor_uploads")
+}
+
+model Diagnostic {
+  id             String           @id @default(uuid()) @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  machineId      String           @map("machine_id") @db.Uuid
+  sensorUploadId String?          @map("sensor_upload_id") @db.Uuid
+  createdById    String           @map("created_by_id") @db.Uuid
+  status         DiagnosticStatus @default(QUEUED)
+  faultClass     String?          @map("fault_class")
+  confidence     Float?
+  result         Json?
+  createdAt      DateTime         @default(now()) @map("created_at")
+  completedAt    DateTime?        @map("completed_at")
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  machine      Machine           @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  sensorUpload SensorUpload?     @relation(fields: [sensorUploadId], references: [id], onDelete: SetNull)
+  createdBy    User              @relation("DiagnosticCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  investigations Investigation[]
+  maintenanceCases MaintenanceCase[]
+
+  @@index([organizationId, machineId, createdAt])
+  @@index([organizationId, status])
+  @@map("diagnostics")
+}
+
+model Document {
+  id             String          @id @default(uuid()) @db.Uuid
+  organizationId String          @map("organization_id") @db.Uuid
+  uploadedById   String          @map("uploaded_by_id") @db.Uuid
+  title          String
+  documentType   String          @map("document_type")
+  version        Int             @default(1)
+  sourceUri      String?         @map("source_uri")
+  storageKey     String?         @map("storage_key")
+  checksum       String?
+  ingestionStatus IngestionStatus @default(PENDING) @map("ingestion_status")
+  metadata       Json?
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  uploadedBy   User              @relation("DocumentCreator", fields: [uploadedById], references: [id], onDelete: Restrict)
+  chunks       DocumentChunk[]
+
+  @@unique([organizationId, title, version])
+  @@index([organizationId, ingestionStatus, updatedAt])
+  @@map("documents")
+}
+
+model DocumentChunk {
+  id          String   @id @default(uuid()) @db.Uuid
+  documentId  String   @map("document_id") @db.Uuid
+  chunkIndex  Int      @map("chunk_index")
+  content     String
+  tokenCount  Int?     @map("token_count")
+  embeddingRef String? @map("embedding_ref")
+  metadata    Json?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  evidence InvestigationEvidence[]
+
+  @@unique([documentId, chunkIndex])
+  @@index([documentId])
+  @@map("document_chunks")
+}
+
+model Investigation {
+  id             String              @id @default(uuid()) @db.Uuid
+  organizationId String              @map("organization_id") @db.Uuid
+  machineId      String              @map("machine_id") @db.Uuid
+  diagnosticId   String?             @map("diagnostic_id") @db.Uuid
+  createdById    String              @map("created_by_id") @db.Uuid
+  title          String
+  status         InvestigationStatus @default(DRAFT)
+  summary        String?
+  result         Json?
+  engineerFeedback String?           @map("engineer_feedback")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  machine      Machine      @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  diagnostic   Diagnostic?  @relation(fields: [diagnosticId], references: [id], onDelete: SetNull)
+  createdBy    User         @relation("InvestigationCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  evidence     InvestigationEvidence[]
+
+  @@index([organizationId, machineId, updatedAt])
+  @@index([organizationId, status])
+  @@map("investigations")
+}
+
+model InvestigationEvidence {
+  id              String   @id @default(uuid()) @db.Uuid
+  investigationId String   @map("investigation_id") @db.Uuid
+  documentChunkId String?  @map("document_chunk_id") @db.Uuid
+  evidenceType    String   @map("evidence_type")
+  citation        String?
+  content         String?
+  metadata        Json?
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  investigation Investigation @relation(fields: [investigationId], references: [id], onDelete: Cascade)
+  documentChunk DocumentChunk? @relation(fields: [documentChunkId], references: [id], onDelete: SetNull)
+
+  @@index([investigationId, createdAt])
+  @@map("investigation_evidence")
+}
+
+model MaintenanceCase {
+  id             String     @id @default(uuid()) @db.Uuid
+  organizationId String     @map("organization_id") @db.Uuid
+  machineId      String     @map("machine_id") @db.Uuid
+  diagnosticId   String?    @map("diagnostic_id") @db.Uuid
+  title          String
+  description    String?
+  resolution     String?
+  status         CaseStatus @default(OPEN)
+  occurredAt     DateTime?  @map("occurred_at")
+  resolvedAt     DateTime?  @map("resolved_at")
+  createdAt      DateTime   @default(now()) @map("created_at")
+  updatedAt      DateTime   @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  machine      Machine      @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  diagnostic   Diagnostic?  @relation(fields: [diagnosticId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, machineId, occurredAt])
+  @@index([organizationId, status])
+  @@map("maintenance_cases")
+}
+
+model Report {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  createdById    String       @map("created_by_id") @db.Uuid
+  name           String
+  reportType     String       @map("report_type")
+  status         ReportStatus @default(DRAFT)
+  payload        Json?
+  generatedAt    DateTime?    @map("generated_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User         @relation("ReportCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, status, updatedAt])
+  @@map("reports")
+}
