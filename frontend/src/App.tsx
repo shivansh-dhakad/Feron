@@ -1,11 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./auth/AuthProvider";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { PublicLayout } from "./components/landing/PublicLayout";
 import { AppShell } from "./components/layout/AppShell";
-import { LoadingIndicator } from "./components/ui";
 import { DocumentationPage } from "./pages/DocumentationPage";
 import { ForbiddenPage } from "./pages/ForbiddenPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
@@ -22,22 +21,19 @@ import { StatusPage } from "./pages/StatusPage";
 import { UnauthorizedPage } from "./pages/UnauthorizedPage";
 import { VerifyEmailPage } from "./pages/VerifyEmailPage";
 import { ThemeProvider } from "./theme/ThemeProvider";
-
-const CacheAnalyticsPage = lazy(() => import("./pages/CacheAnalyticsPage").then((m) => ({ default: m.CacheAnalyticsPage })));
-const WorkspaceDashboardPage = lazy(() => import("./pages/WorkspaceDashboardPage").then((m) => ({ default: m.WorkspaceDashboardPage })));
-const MachinesPage = lazy(() => import("./pages/MachinesPages").then((m) => ({ default: m.MachinesPage })));
-const MachineDetailPage = lazy(() => import("./pages/MachinesPages").then((m) => ({ default: m.MachineDetailPage })));
-const DiagnosticsPage = lazy(() => import("./pages/DiagnosticsPage").then((m) => ({ default: m.DiagnosticsPage })));
-const InvestigationsPage = lazy(() => import("./pages/InvestigationsPage").then((m) => ({ default: m.InvestigationsPage })));
-const KnowledgeExplorerPage = lazy(() => import("./pages/KnowledgeExplorerPage").then((m) => ({ default: m.KnowledgeExplorerPage })));
-const MaintenanceHistoryPage = lazy(() => import("./pages/MaintenanceHistoryPage").then((m) => ({ default: m.MaintenanceHistoryPage })));
-const ReportsPage = lazy(() => import("./pages/ReportsPage").then((m) => ({ default: m.ReportsPage })));
-const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
-
-// Dev-only route: the DEV guard lets the bundler drop this module from production builds.
-const DesignSystemPage = import.meta.env.DEV
-  ? lazy(() => import("./pages/DesignSystemPage").then((m) => ({ default: m.DesignSystemPage })))
-  : null;
+import {
+  CacheAnalyticsPage,
+  DesignSystemPage,
+  DiagnosticsPage,
+  InvestigationsPage,
+  KnowledgeExplorerPage,
+  MachineDetailPage,
+  MachinesPage,
+  MaintenanceHistoryPage,
+  ReportsPage,
+  SettingsPage,
+  WorkspaceDashboardPage,
+} from "./lib/routeModules";
 
 function createQueryClient() {
   return new QueryClient({
@@ -48,7 +44,7 @@ function createQueryClient() {
 const CONTACT_ITEMS = [
   {
     heading: "Engineering & Deployment Inquiries",
-    body: "For plant onboarding, custom sensor connectors, or deployment planning, contact your MaintIQ workspace administrator or review the setup guide at /get-started.",
+    body: "For plant onboarding, custom sensor connectors, or deployment planning, contact your FERON workspace administrator or review the setup guide at /get-started.",
   },
   {
     heading: "Platform Operations",
@@ -59,7 +55,7 @@ const CONTACT_ITEMS = [
 const PRIVACY_ITEMS = [
   {
     heading: "Organization-Level Data Isolation",
-    body: "MaintIQ scopes uploaded technical manuals, machine telemetry, and historical failure records to their owning organization across PostgreSQL and Qdrant vector collections.",
+    body: "FERON scopes uploaded technical manuals, machine telemetry, and historical failure records to their owning organization across PostgreSQL and Qdrant vector collections.",
   },
   {
     heading: "Zero Secret Exposure & Structured Auditing",
@@ -70,7 +66,7 @@ const PRIVACY_ITEMS = [
 const TERMS_ITEMS = [
   {
     heading: "Advisory Diagnostics Only",
-    body: "MaintIQ provides evidence-backed fault investigations and maintenance recommendations for review by qualified personnel. Autonomous execution of physical machine operations is strictly prohibited.",
+    body: "FERON provides evidence-backed fault investigations and maintenance recommendations for review by qualified personnel. Autonomous execution of physical machine operations is strictly prohibited.",
   },
   {
     heading: "Evidence & Citation Governance",
@@ -85,8 +81,7 @@ export function App() {
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <Suspense fallback={<LoadingIndicator />}>
-            <Routes>
+          <Routes>
             <Route element={<PublicLayout />}>
               <Route index element={<LandingPage />} />
               <Route path="docs" element={<DocumentationPage />} />
@@ -103,7 +98,7 @@ export function App() {
                 element={
                   <PublicInfoPage
                     eyebrow="Contact"
-                    title="Contact MaintIQ"
+                    title="Contact FERON"
                     description="Deployment support, architecture guidance, and live readiness resources."
                     items={CONTACT_ITEMS}
                   />
@@ -115,7 +110,7 @@ export function App() {
                   <PublicInfoPage
                     eyebrow="Governance"
                     title="Privacy & Data Isolation"
-                    description="How MaintIQ isolates industrial telemetry, technical manuals, and audit logs."
+                    description="How FERON isolates industrial telemetry, technical manuals, and audit logs."
                     items={PRIVACY_ITEMS}
                   />
                 }
@@ -169,12 +164,9 @@ export function App() {
                   </ProtectedRoute>
                 }
               />
-              {DesignSystemPage ? (
-                <Route path="design-system" element={<Suspense fallback={<LoadingIndicator />}><DesignSystemPage /></Suspense>} />
-              ) : null}
+              {DesignSystemPage ? <Route path="design-system" element={<DesignSystemPage />} /> : null}
             </Route>
             </Routes>
-          </Suspense>
         </AuthProvider>
       </QueryClientProvider>
     </ThemeProvider>

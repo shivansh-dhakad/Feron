@@ -1,3 +1,5 @@
+export { default as AnimatedContent } from "./AnimatedContent";
+export type { AnimatedContentProps } from "./AnimatedContent";
 export * from "./Badge";
 export * from "./Button";
 export * from "./Card";
@@ -6,6 +8,7 @@ export * from "./LoadingIndicator";
 export * from "./Overlays";
 export * from "./PageHeader";
 export * from "./ResponsiveContainer";
+export * from "./RubberNav";
 export * from "./Skeleton";
 export * from "./StatePanel";
 export * from "./Tooltip";

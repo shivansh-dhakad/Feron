@@ -1,4 +1,4 @@
-import { ApiErrorSchema, CsrfResponseSchema, type ApiMeta } from "@maintiq/contracts";
+import { ApiErrorSchema, CsrfResponseSchema, type ApiMeta } from "@feron/contracts";
 import type { ZodTypeAny, z } from "zod";
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "/api/v1";
@@ -76,7 +76,7 @@ async function rawRequest<S extends ZodTypeAny>(
       throw new ApiClientError("The request timed out", "timeout");
     }
     if (err instanceof DOMException && err.name === "AbortError") throw err;
-    throw new ApiClientError("Unable to reach the MaintIQ API", "network");
+    throw new ApiClientError("Unable to reach the FERON API", "network");
   } finally {
     clearTimeout(timer);
   }
@@ -198,7 +198,7 @@ export async function apiUpload<S extends ZodTypeAny>(
     };
     xhr.onerror = () => {
       opts.signal?.removeEventListener("abort", abort);
-      reject(new ApiClientError("Unable to reach the MaintIQ API", "network"));
+      reject(new ApiClientError("Unable to reach the FERON API", "network"));
     };
     xhr.ontimeout = () => {
       opts.signal?.removeEventListener("abort", abort);

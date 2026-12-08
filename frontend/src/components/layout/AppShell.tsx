@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
@@ -21,7 +21,8 @@ import {
 import { useAuth } from "../../auth/AuthProvider";
 import { ThemeToggle } from "../../theme/ThemeToggle";
 import { BrandMark } from "../landing/BrandMark";
-import { Badge, Button, Drawer } from "../ui";
+import { Badge, Button, Drawer, LoadingIndicator, RubberNav } from "../ui";
+import { preloadRoute } from "../../lib/routeModules";
 
 type NavItem = {
   to: string;
@@ -56,7 +57,7 @@ const PUBLIC_NAV: NavItem[] = [
 
 function Brand({ to }: { to: string }) {
   return (
-    <Link to={to} className="pub-brand dock__brand" aria-label="MaintIQ home">
+    <Link to={to} className="pub-brand dock__brand" aria-label="FERON home">
       <BrandMark />
     </Link>
   );
@@ -273,6 +274,14 @@ export function AppShell() {
   const primary = isAuthenticated ? APP_NAV.filter((item) => !item.permission || hasPermission(item.permission)) : PUBLIC_NAV;
   const management = isAuthenticated ? MANAGEMENT_NAV.filter((item) => !item.permission || hasPermission(item.permission)) : [];
   const searchItems = useMemo(() => [...primary, ...management], [primary, management]);
+  const activePrimary =
+    primary.find((item) => (item.to === "/" ? pathname === "/" : pathname === item.to || pathname.startsWith(`${item.to}/`)))?.to ?? "";
+  const primaryTabs = primary.map(({ to, label: text, short, icon: Icon }) => ({
+    to,
+    label: short ?? text,
+    title: text,
+    icon: <Icon size={16} aria-hidden="true" />,
+  }));
 
   async function signOut() {
     await logout();
@@ -290,14 +299,16 @@ export function AppShell() {
           </Button>
           <Brand to={isAuthenticated ? "/dashboard" : "/"} />
 
-          <nav className="dock__tabs" aria-label="Primary">
-            {primary.map(({ to, label, short, icon: Icon }) => (
-              <NavLink key={to} to={to} end={to === "/"} className="dock__tab" title={label}>
-                <Icon size={16} aria-hidden="true" />
-                <span className="dock__label">{short ?? label}</span>
-              </NavLink>
-            ))}
-          </nav>
+          <div className="dock__tabs">
+            <RubberNav
+              className="dock-rubber"
+              label="Primary"
+              items={primaryTabs}
+              activeTo={activePrimary}
+              onPrefetch={preloadRoute}
+              onSelect={(to) => navigate(to)}
+            />
+          </div>
 
           <div className="dock__spacer" />
           {isAuthenticated ? <JumpSearch items={searchItems} /> : null}
@@ -319,7 +330,15 @@ export function AppShell() {
       </div>
 
       <main id="main-content" className="content" tabIndex={-1}>
-        <Outlet />
+        <Suspense
+          fallback={
+            <div className="page-loading">
+              <LoadingIndicator />
+            </div>
+          }
+        >
+          <Outlet />
+        </Suspense>
       </main>
 
       <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} title="Navigation" side="left">

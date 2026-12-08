@@ -62,7 +62,7 @@ export function ProblemSolutionSection() {
               </ul>
             </Card>
 
-            <Card title="How MaintIQ resolves the gap">
+            <Card title="How FERON resolves the gap">
               <ul className="comparison-list">
                 {SOLUTIONS.map((item) => (
                   <li key={item.title} className="comparison-item">

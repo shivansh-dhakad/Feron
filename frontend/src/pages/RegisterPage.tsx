@@ -1,4 +1,4 @@
-import { RegisterRequestSchema } from "@maintiq/contracts";
+import { RegisterRequestSchema } from "@feron/contracts";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { AlertCircle, CheckCircle2, UserPlus } from "lucide-react";
@@ -49,7 +49,7 @@ export function RegisterPage() {
       <ResponsiveContainer size="narrow">
         <PageHeader
           eyebrow="Onboarding"
-          title="Create your MaintIQ organization"
+          title="Create your FERON organization"
           description="Register an organization workspace. The founding user receives ADMIN permissions."
         />
 

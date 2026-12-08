@@ -14,7 +14,7 @@ import {
   type UpdateProfileRequest,
   type UserProfile,
   type VerifyEmailRequest,
-} from "@maintiq/contracts";
+} from "@feron/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 import { ApiClientError, apiGet, apiMutate, setCsrfToken } from "../lib/api";

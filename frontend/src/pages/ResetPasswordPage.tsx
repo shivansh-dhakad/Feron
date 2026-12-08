@@ -1,4 +1,4 @@
-import { ResetPasswordRequestSchema } from "@maintiq/contracts";
+import { ResetPasswordRequestSchema } from "@feron/contracts";
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AlertCircle, CheckCircle2, KeyRound } from "lucide-react";

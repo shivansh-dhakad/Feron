@@ -1,6 +1,6 @@
-/* MaintIQ design tokens. Single source of truth for color, type, spacing, radius and motion.
+/* FERON design tokens. Single source of truth for color, type, spacing, radius and motion.
    Brand colors are the official palette; neutrals and status colors are derived from it
-   and verified by `npm run check:contrast -w @maintiq/web`. */
+   and verified by `npm run check:contrast -w @feron/web`. */
 
 :root {
   /* Typography. Barlow (body), Barlow Semi Condensed (headings, labels), IBM Plex Mono (data). */

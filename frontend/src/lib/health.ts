@@ -1,4 +1,4 @@
-import { ReadinessResponseSchema, type ReadinessData } from "@maintiq/contracts";
+import { ReadinessResponseSchema, type ReadinessData } from "@feron/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { apiGet } from "./api";
 

@@ -1,4 +1,4 @@
-import { VerifyEmailRequestSchema } from "@maintiq/contracts";
+import { VerifyEmailRequestSchema } from "@feron/contracts";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { AlertCircle, CheckCircle2, MailCheck } from "lucide-react";

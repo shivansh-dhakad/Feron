@@ -1,5 +1,5 @@
 import { Cpu, Database, Layers, Layout, Server } from "lucide-react";
-import { Badge, Card } from "../ui";
+import { AnimatedContent, Badge, Card } from "../ui";
 
 const ARCHITECTURE_LAYERS = [
   {
@@ -49,11 +49,12 @@ export function ArchitectureSection() {
             Separation of concerns across ML, RAG, API, and persistence layers
           </h2>
           <p className="section-head__desc">
-            MaintIQ isolates business orchestration, deterministic ML inference, vector indexing,
+            FERON isolates business orchestration, deterministic ML inference, vector indexing,
             and relational state behind strict Zod and Pydantic API contracts.
           </p>
         </div>
 
+        <AnimatedContent distance={26} stagger={0.06} duration={0.7} threshold={0.05}>
         <ul className="card-grid-3" style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {ARCHITECTURE_LAYERS.map(({ layer, role, icon: Icon, summary, stack }) => (
             <li key={layer}>
@@ -77,6 +78,7 @@ export function ArchitectureSection() {
             </li>
           ))}
         </ul>
+        </AnimatedContent>
       </div>
     </section>
   );

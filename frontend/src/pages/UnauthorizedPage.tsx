@@ -10,7 +10,7 @@ export function UnauthorizedPage() {
           <EmptyState
             icon={<Lock size={36} aria-hidden="true" />}
             title="Authentication required (401)"
-            description="Your session has expired or you are not signed in. Sign in to access MaintIQ workspace resources."
+            description="Your session has expired or you are not signed in. Sign in to access FERON workspace resources."
             action={
               <>
                 <Link to="/login" className="btn btn--primary">

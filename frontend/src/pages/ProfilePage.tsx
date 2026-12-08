@@ -2,7 +2,7 @@ import {
   MessageResponseSchema,
   SessionListResponseSchema,
   UpdateProfileRequestSchema,
-} from "@maintiq/contracts";
+} from "@feron/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Activity, ArrowRight, Cpu, FileCheck2, Search } from "lucide-react";
-import { Badge } from "../ui";
+import { track } from "../../lib/analytics";
+import { AnimatedContent, Badge } from "../ui";
 
 const PIPELINE_STAGES = [
   { step: "01", label: "Sensor Input", detail: "Vibration & motor signals", icon: Activity },
@@ -14,7 +15,8 @@ export function HeroSection() {
     <section className="hero" aria-labelledby="hero-heading">
       <div className="container">
         <div className="hero__grid">
-          <div className="hero__copy">
+          <AnimatedContent className="hero__copy" trigger="mount" distance={22} stagger={0.07} duration={0.8} blur={3}>
+            <p className="hero__tagline">See Beyond the Machine.</p>
             <span className="hero__eyebrow">
               Electric motors &amp; rolling-element bearings
             </span>
@@ -22,16 +24,24 @@ export function HeroSection() {
               Industrial intelligence for rotating machine fault diagnosis
             </h1>
             <p className="hero__desc">
-              MaintIQ is an engineering diagnostics platform, not a generic chatbot. It connects
+              FERON is an engineering diagnostics platform, not a generic chatbot. It connects
               machine-learning vibration analysis, hybrid retrieval over technical manuals, and
               historical failure records into citation-backed maintenance investigations.
             </p>
             <div className="hero__ctas">
-              <Link to="/get-started" className="btn btn--primary btn--lg">
+              <Link
+                to="/get-started"
+                className="btn btn--primary btn--lg"
+                onClick={() => track("cta_click", { location: "hero", label: "Get Started" })}
+              >
                 Get Started
                 <ArrowRight size={18} aria-hidden="true" />
               </Link>
-              <Link to="/#product-preview" className="btn btn--secondary btn--lg">
+              <Link
+                to="/#product-preview"
+                className="btn btn--secondary btn--lg"
+                onClick={() => track("cta_click", { location: "hero", label: "Explore Platform" })}
+              >
                 Explore Platform
               </Link>
             </div>
@@ -50,9 +60,9 @@ export function HeroSection() {
                 <dd className="hero__meta-value" style={{ margin: 0 }}>Zero Autonomous Actuation</dd>
               </div>
             </dl>
-          </div>
+          </AnimatedContent>
 
-          <div className="hero__visual">
+          <AnimatedContent className="hero__visual" trigger="mount" distance={28} delay={0.15} duration={0.9} blur={4}>
             <figure className="media-frame" style={{ margin: 0 }}>
               <img
                 src="/images/electric-motor.webp"
@@ -69,7 +79,7 @@ export function HeroSection() {
               </figcaption>
             </figure>
 
-            <div className="schematic" aria-label="MaintIQ diagnostic pipeline overview">
+            <div className="schematic" aria-label="FERON diagnostic pipeline overview">
               <div className="schematic__head">
                 <span>Platform Diagnostic Flow</span>
                 <span>LangGraph Orchestration</span>
@@ -86,6 +96,22 @@ export function HeroSection() {
                 ))}
               </div>
             </div>
+          </AnimatedContent>
+        </div>
+
+        <div className="hero__standards" aria-label="Reference frameworks and intended roles">
+          <div className="hero__standards-group">
+            <span className="hero__standards-label">Reference frameworks</span>
+            <span className="hero__standards-value">
+              ISO 10816-3 severity zones · ISO 13373 condition monitoring · IEC 60034-1 machine
+              classes · FMEA / RCM workflows
+            </span>
+          </div>
+          <div className="hero__standards-group">
+            <span className="hero__standards-label">Built for</span>
+            <span className="hero__standards-value">
+              Reliability engineers · Vibration analysts · Maintenance planners · Plant managers
+            </span>
           </div>
         </div>
       </div>

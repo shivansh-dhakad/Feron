@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 export type Theme = "light" | "dark";
-const STORAGE_KEY = "maintiq-theme";
+const STORAGE_KEY = "feron-theme";
 
 interface ThemeContextValue {
   theme: Theme;

@@ -1,95 +1,120 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import type { CSSProperties } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowUpRight, Menu } from "lucide-react";
 import { useAuth } from "../../auth/AuthProvider";
+import { track } from "../../lib/analytics";
 import { ThemeToggle } from "../../theme/ThemeToggle";
-import { Button, Drawer, ResponsiveContainer } from "../ui";
+import { Button, Drawer, RubberNav } from "../ui";
 import { BrandMark } from "./BrandMark";
 
 const NAV_LINKS = [
-  { to: "/#product-preview", label: "Product" },
+  { to: "/#problem-solution", label: "Problem" },
   { to: "/#capabilities", label: "Capabilities" },
+  { to: "/#how-it-works", label: "How it works" },
   { to: "/#architecture", label: "Technology" },
-  { to: "/docs", label: "Documentation" },
+  { to: "/#product-preview", label: "Product" },
+  { to: "/#evaluation", label: "Evaluation" },
+  { to: "/#security", label: "Security" },
 ] as const;
 
 export function PublicNavbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname, hash } = useLocation();
+  const navigate = useNavigate();
   const { isAuthenticated, logout } = useAuth();
 
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname, hash]);
 
+  const activeTo =
+    pathname === "/docs"
+      ? "/docs"
+      : (pathname === "/" && hash && NAV_LINKS.find((item) => item.to === `/${hash}`)?.to) || "/";
+
   return (
-    <header className="pub-nav-wrap">
-      <ResponsiveContainer>
-        <div className="pub-nav">
-          <Link to="/" className="pub-brand" aria-label="MaintIQ home">
-            <BrandMark />
-          </Link>
+    <header className="pub-dock-wrap">
+      <div className="pub-dock">
+        <Link to="/" className="pub-brand pub-dock__brand" aria-label="FERON home">
+          <BrandMark />
+        </Link>
 
-          <nav className="pub-nav__links" aria-label="Primary">
-            {NAV_LINKS.map((item) => (
-              <Link key={item.to} to={item.to} className="pub-nav__link">
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-
-          <div className="pub-nav__actions">
-            <ThemeToggle />
-            {isAuthenticated ? (
-              <>
-                <Link to="/profile" className="btn btn--primary btn--sm">
-                  Workspace
-                </Link>
-                <Button variant="ghost" size="sm" onClick={() => void logout()}>
-                  Sign out
-                </Button>
-              </>
-            ) : (
-              <>
-                <Link to="/login" className="btn btn--ghost btn--sm">
-                  Login
-                </Link>
-                <Link to="/get-started" className="btn btn--primary btn--sm">
-                  Get Started
-                </Link>
-              </>
-            )}
-          </div>
-
-          <div className="pub-nav__mobile-controls">
-            <ThemeToggle />
-            <Button
-              variant="secondary"
-              size="sm"
-              iconOnly
-              aria-label="Open menu"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen(true)}
-            >
-              <Menu size={18} aria-hidden="true" />
-            </Button>
-          </div>
+        <div className="pub-dock__nav">
+          <RubberNav items={NAV_LINKS} activeTo={activeTo} onSelect={(to) => navigate(to)} />
         </div>
-      </ResponsiveContainer>
 
-      <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} title="MaintIQ Navigation" side="right">
+        <div className="pub-dock__actions">
+          <Link to="/docs" className="pub-dock__docs">
+            Docs
+          </Link>
+          <ThemeToggle />
+          {isAuthenticated ? (
+            <>
+              <Link to="/profile" className="btn btn--primary btn--sm pub-dock__cta">
+                Workspace
+              </Link>
+              <Button variant="ghost" size="sm" onClick={() => void logout()}>
+                Sign out
+              </Button>
+            </>
+          ) : (
+            <>
+              <Link to="/login" className="pub-dock__signin">
+                Login
+              </Link>
+              <Link
+                to="/get-started"
+                className="btn btn--primary btn--sm pub-dock__cta"
+                onClick={() => track("cta_click", { location: "nav", label: "Get Started" })}
+              >
+                Get Started
+              </Link>
+            </>
+          )}
+        </div>
+
+        <div className="pub-dock__mobile">
+          <ThemeToggle />
+          <Button
+            variant="secondary"
+            size="sm"
+            iconOnly
+            className="pub-dock__menu"
+            aria-label="Open menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+          >
+            <Menu size={18} aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
+
+      <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} title="FERON Navigation" side="right">
         <nav className="pub-drawer-nav" aria-label="Mobile navigation">
-          {NAV_LINKS.map((item) => (
+          {NAV_LINKS.map((item, i) => (
             <Link
               key={item.to}
               to={item.to}
               className="pub-drawer-nav__link"
+              aria-current={item.to === activeTo ? "page" : undefined}
+              style={{ "--drawer-index": i } as CSSProperties}
               onClick={() => setMenuOpen(false)}
             >
               <span>{item.label}</span>
               <ArrowUpRight size={16} aria-hidden="true" />
             </Link>
           ))}
+          <Link
+            to="/docs"
+            className="pub-drawer-nav__link"
+            aria-current={pathname === "/docs" ? "page" : undefined}
+            style={{ "--drawer-index": NAV_LINKS.length } as CSSProperties}
+            onClick={() => setMenuOpen(false)}
+          >
+            <span>Documentation</span>
+            <ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
         </nav>
 
         <div className="pub-drawer-nav__actions">

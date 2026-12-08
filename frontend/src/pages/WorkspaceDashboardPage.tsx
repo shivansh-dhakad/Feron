@@ -22,7 +22,7 @@ const DiagnosticListSchema = z.array(DiagnosticSchema);
 const InvestigationListSchema = z.object({ items: z.array(InvestigationSchema) });
 const CaseListSchema = z.array(CaseSchema);
 
-const INTRO_KEY = "maintiq-dashboard-intro";
+const INTRO_KEY = "feron-dashboard-intro";
 const SERVICE_LABELS: Record<string, string> = {
   postgres: "PostgreSQL",
   redis: "Redis",
@@ -222,21 +222,21 @@ export function WorkspaceDashboardPage() {
       <div className="dash">
         {introHidden ? (
           <div className="dash-intro-collapsed dash-rise" style={rise(0)}>
-            <span>New here? See what MaintIQ does and how the steps fit together.</span>
+            <span>New here? See what FERON does and how the steps fit together.</span>
             <Button size="sm" variant="secondary" onClick={() => hideIntro(false)}>Show intro</Button>
           </div>
         ) : (
           <section className="dash-intro dash-rise" style={rise(0)} aria-labelledby="dash-intro-title">
             <div>
               <div className="dash-intro__head">
-                <span className="dash-intro__eyebrow">What MaintIQ does</span>
+                <span className="dash-intro__eyebrow">What FERON does</span>
                 <Button size="sm" variant="ghost" leadingIcon={<X size={14} aria-hidden="true" />} onClick={() => hideIntro(true)}>Hide intro</Button>
               </div>
               <h2 id="dash-intro-title" className="dash-intro__title">
                 Find out why a motor or bearing is failing, and see the manual page behind the answer
               </h2>
               <p className="dash-intro__text">
-                MaintIQ scores a vibration recording with a trained fault model, searches your own manuals and past repairs for matching evidence,
+                FERON scores a vibration recording with a trained fault model, searches your own manuals and past repairs for matching evidence,
                 and drafts an investigation that cites every source. An engineer reviews it before anything is acted on.
               </p>
               <p className="dash-intro__meta">Built for maintenance engineers and reliability teams working with electric motors and rolling element bearings</p>
@@ -252,7 +252,7 @@ export function WorkspaceDashboardPage() {
             <ul className="dash-rules" aria-label="Ground rules">
               <li>
                 <span className="dash-rules__icon"><ShieldCheck size={16} aria-hidden="true" /></span>
-                <div><strong>Advisory only</strong><p>MaintIQ never starts, stops or adjusts equipment. People make every maintenance decision.</p></div>
+                <div><strong>Advisory only</strong><p>FERON never starts, stops or adjusts equipment. People make every maintenance decision.</p></div>
               </li>
               <li>
                 <span className="dash-rules__icon"><FileCheck2 size={16} aria-hidden="true" /></span>

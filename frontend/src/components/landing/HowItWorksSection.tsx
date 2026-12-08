@@ -1,3 +1,5 @@
+import { AnimatedContent } from "../ui";
+
 const WORKFLOW_STEPS = [
   {
     num: "01",
@@ -26,7 +28,7 @@ const WORKFLOW_STEPS = [
   {
     num: "05",
     title: "Engineer review & maintenance report",
-    desc: "MaintIQ outputs a structured inspection plan and asset health update for qualified maintenance engineers to approve and schedule.",
+    desc: "FERON outputs a structured inspection plan and asset health update for qualified maintenance engineers to approve and schedule.",
     meta: "Human-in-the-loop · No autonomous physical actuation",
   },
 ] as const;
@@ -47,6 +49,7 @@ export function HowItWorksSection() {
         </div>
 
         <div className="split-grid split-grid--weighted">
+          <AnimatedContent distance={24} stagger={0.05} duration={0.7} threshold={0.05}>
           <ol className="workflow-list">
             {WORKFLOW_STEPS.map((step) => (
               <li key={step.num} className="workflow-step">
@@ -59,6 +62,7 @@ export function HowItWorksSection() {
               </li>
             ))}
           </ol>
+          </AnimatedContent>
 
           <div className="stack">
             <figure className="media-frame" style={{ margin: 0 }}>

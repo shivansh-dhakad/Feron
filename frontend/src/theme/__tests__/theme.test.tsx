@@ -20,6 +20,6 @@ describe("theme switcher", () => {
     render(<ThemeProvider><ThemeToggle /></ThemeProvider>);
     await user.click(screen.getByRole("button", { name: /switch to dark theme/i }));
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");
-    expect(localStorage.getItem("maintiq-theme")).toBe("dark");
+    expect(localStorage.getItem("feron-theme")).toBe("dark");
   });
 });

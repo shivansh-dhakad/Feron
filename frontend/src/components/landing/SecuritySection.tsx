@@ -1,5 +1,5 @@
 import { FileWarning, Lock, ShieldCheck, Users } from "lucide-react";
-import { Card } from "../ui";
+import { AnimatedContent, Card } from "../ui";
 
 const SECURITY_CONTROLS = [
   {
@@ -20,7 +20,7 @@ const SECURITY_CONTROLS = [
   {
     title: "AI safety & operational boundaries",
     icon: ShieldCheck,
-    desc: "MaintIQ strictly prohibits autonomous execution of physical machine operations. Request timeouts, bounded retries, and secret redaction are enforced by default.",
+    desc: "FERON strictly prohibits autonomous execution of physical machine operations. Request timeouts, bounded retries, and secret redaction are enforced by default.",
   },
 ] as const;
 
@@ -40,6 +40,7 @@ export function SecuritySection() {
         </div>
 
         <div className="split-grid split-grid--weighted">
+          <AnimatedContent distance={26} stagger={0.06} duration={0.7} threshold={0.05}>
           <ul className="card-grid-2" style={{ listStyle: "none", margin: 0, padding: 0 }}>
             {SECURITY_CONTROLS.map(({ title, icon: Icon, desc }) => (
               <li key={title}>
@@ -55,6 +56,7 @@ export function SecuritySection() {
               </li>
             ))}
           </ul>
+          </AnimatedContent>
 
           <figure className="media-frame" style={{ margin: 0 }}>
             <img

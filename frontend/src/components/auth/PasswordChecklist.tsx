@@ -1,5 +1,5 @@
 import { CheckCircle2, Circle } from "lucide-react";
-import { PASSWORD_MIN_LENGTH } from "@maintiq/contracts";
+import { PASSWORD_MIN_LENGTH } from "@feron/contracts";
 
 const RULES = [
   { label: `At least ${PASSWORD_MIN_LENGTH} characters`, test: (p: string) => p.length >= PASSWORD_MIN_LENGTH },

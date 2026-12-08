@@ -31,7 +31,7 @@ export function GetStartedPage() {
       <ResponsiveContainer>
         <PageHeader
           eyebrow="Onboarding"
-          title="Get Started with MaintIQ"
+          title="Get Started with FERON"
           description="Configure the local application processes and external data services, or inspect live readiness."
           actions={
             <Link to="/status" className="btn btn--primary">

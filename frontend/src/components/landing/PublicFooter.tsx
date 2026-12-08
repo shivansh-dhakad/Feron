@@ -8,7 +8,7 @@ export function PublicFooter() {
       <ResponsiveContainer>
         <div className="pub-footer__grid">
           <div className="stack">
-            <Link to="/" className="pub-brand" aria-label="MaintIQ home">
+            <Link to="/" className="pub-brand" aria-label="FERON home">
               <BrandMark />
             </Link>
             <p className="section-head__desc" style={{ fontSize: "var(--text-sm)", maxWidth: "24rem" }}>
@@ -46,7 +46,7 @@ export function PublicFooter() {
         </div>
 
         <div className="pub-footer__bottom">
-          <span>MaintIQ Industrial Intelligence</span>
+          <span>FERON Industrial Intelligence · See Beyond the Machine.</span>
           <span>Human-reviewed diagnostics. Zero autonomous machine actuation.</span>
         </div>
       </ResponsiveContainer>

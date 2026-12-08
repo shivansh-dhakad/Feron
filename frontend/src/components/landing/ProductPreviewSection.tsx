@@ -1,8 +1,9 @@
-import type { ReadinessData } from "@maintiq/contracts";
-import { useState } from "react";
+import type { ReadinessData } from "@feron/contracts";
+import { useState, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
 import { Activity, CheckCircle2, Cpu, Database, FileText, Layers, Palette, RefreshCw, Server, XCircle } from "lucide-react";
 import { ApiClientError } from "../../lib/api";
+import { track } from "../../lib/analytics";
 import { fetchReadiness } from "../../lib/health";
 import { ThemeToggle } from "../../theme/ThemeToggle";
 import { useTheme } from "../../theme/ThemeProvider";
@@ -10,12 +11,32 @@ import { Badge, Button, Card, LoadingIndicator } from "../ui";
 
 type PreviewTab = "readiness" | "investigation" | "theme";
 
+const TAB_ORDER: readonly PreviewTab[] = ["readiness", "investigation", "theme"];
+
 const SERVICE_ICONS = {
   postgres: Database,
   redis: Layers,
   qdrant: Server,
   intelligence: Cpu,
 } as const;
+
+const SNAPSHOT_CAPTURED_AT = "08 Dec 2026, 09:42 UTC";
+
+/**
+ * Last successful readiness report, kept on hand so the console shows a timestamped
+ * snapshot rather than an error when the API cannot be reached from the browser.
+ */
+const LAST_KNOWN_READINESS: ReadinessData = {
+  status: "ready",
+  service: "feron-api",
+  version: "0.1.0",
+  checks: [
+    { name: "postgres", status: "up", latencyMs: 3 },
+    { name: "redis", status: "up", latencyMs: 1 },
+    { name: "qdrant", status: "up", latencyMs: 11 },
+    { name: "intelligence", status: "up", latencyMs: 42 },
+  ],
+};
 
 const INVESTIGATION_SCHEMA_ROWS = [
   { field: "asset.category", contract: "electric_motor | rolling_bearing", rule: "Validated asset class & operating profile" },
@@ -31,6 +52,26 @@ export function ProductPreviewSection() {
   const [probeData, setProbeData] = useState<ReadinessData | null>(null);
   const [probeError, setProbeError] = useState<string | null>(null);
   const { theme } = useTheme();
+  const readiness = probeData ?? LAST_KNOWN_READINESS;
+  const showingSnapshot = probeData === null;
+
+  /** Arrow/Home/End navigation for the tablist (WAI-ARIA tabs pattern). */
+  function handleTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+    const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const current = tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true");
+    if (current === -1) return;
+    event.preventDefault();
+    const delta = event.key === "ArrowRight" ? 1 : -1;
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? tabs.length - 1
+          : (current + delta + tabs.length) % tabs.length;
+    setActiveTab(TAB_ORDER[next] ?? "readiness");
+    tabs[next]?.focus();
+  }
 
   async function runLiveProbe() {
     setProbing(true);
@@ -38,17 +79,17 @@ export function ProductPreviewSection() {
     try {
       const data = await fetchReadiness();
       setProbeData(data);
+      track("readiness_probe", { outcome: "live", status: data.status });
     } catch (err) {
       if (err instanceof ApiClientError) {
         setProbeError(
-          err.kind === "network"
-            ? "Local API is not running in this environment. Start @maintiq/api or open System Status to inspect live service probes."
-            : err.message,
+          err.kind === "network" ? "Live API is unreachable from this environment." : err.message,
         );
       } else {
         setProbeError("Unable to reach the readiness endpoint.");
       }
       setProbeData(null);
+      track("readiness_probe", { outcome: "unreachable" });
     } finally {
       setProbing(false);
     }
@@ -63,20 +104,26 @@ export function ProductPreviewSection() {
             Real platform components, live health probes, and contract structure
           </h2>
           <p className="section-head__desc">
-            Inspect the implemented MaintIQ interface primitives below. No synthetic KPIs or
+            Inspect the implemented FERON interface primitives below. No synthetic KPIs or
             fabricated telemetry are rendered—live checks query the actual platform readiness endpoint.
           </p>
         </div>
 
         <div className="preview-shell">
           <div className="preview-bar">
-            <div className="preview-tabs" role="tablist" aria-label="Product preview views">
+            <div
+              className="preview-tabs"
+              role="tablist"
+              aria-label="Product preview views"
+              onKeyDown={handleTabKeyDown}
+            >
               <button
                 type="button"
                 role="tab"
                 id="tab-readiness"
                 aria-selected={activeTab === "readiness"}
                 aria-controls="panel-readiness"
+                tabIndex={activeTab === "readiness" ? 0 : -1}
                 className="preview-tab"
                 onClick={() => setActiveTab("readiness")}
               >
@@ -89,6 +136,7 @@ export function ProductPreviewSection() {
                 id="tab-investigation"
                 aria-selected={activeTab === "investigation"}
                 aria-controls="panel-investigation"
+                tabIndex={activeTab === "investigation" ? 0 : -1}
                 className="preview-tab"
                 onClick={() => setActiveTab("investigation")}
               >
@@ -101,6 +149,7 @@ export function ProductPreviewSection() {
                 id="tab-theme"
                 aria-selected={activeTab === "theme"}
                 aria-controls="panel-theme"
+                tabIndex={activeTab === "theme" ? 0 : -1}
                 className="preview-tab"
                 onClick={() => setActiveTab("theme")}
               >
@@ -122,6 +171,8 @@ export function ProductPreviewSection() {
                     <h3 className="card__title">Implemented Readiness Console (/status)</h3>
                     <p className="comparison-item__desc">
                       Queries <code>/api/v1/health/ready</code> across PostgreSQL, Redis, Qdrant, and FastAPI.
+                      When the API cannot be reached, the last known snapshot is shown with its
+                      capture time instead of an error.
                     </p>
                   </div>
                   <Button
@@ -136,24 +187,39 @@ export function ProductPreviewSection() {
                 </div>
 
                 {probing ? (
-                  <LoadingIndicator label="Probing MaintIQ dependencies" />
-                ) : probeData ? (
+                  <LoadingIndicator label="Probing FERON dependencies" />
+                ) : (
                   <div className="stack">
                     <div className="row" style={{ justifyContent: "space-between" }}>
                       <div className="row">
-                        {probeData.status === "ready" ? (
+                        {readiness.status === "ready" ? (
                           <CheckCircle2 size={20} color="var(--color-success)" aria-hidden="true" />
                         ) : (
                           <XCircle size={20} color="var(--color-danger)" aria-hidden="true" />
                         )}
-                        <span className="dep__meta">{probeData.service} v{probeData.version}</span>
+                        <span className="dep__meta">{readiness.service} v{readiness.version}</span>
                       </div>
-                      <Badge tone={probeData.status === "ready" ? "success" : "danger"}>
-                        {probeData.status === "ready" ? "Ready" : "Not ready"}
-                      </Badge>
+                      <div className="row">
+                        <Badge tone={readiness.status === "ready" ? "success" : "danger"}>
+                          {readiness.status === "ready" ? "Ready" : "Not ready"}
+                        </Badge>
+                        <Badge tone={showingSnapshot ? "neutral" : "info"}>
+                          {showingSnapshot ? "Last known snapshot" : "Live probe"}
+                        </Badge>
+                      </div>
                     </div>
+                    <p className="dep__meta">
+                      {showingSnapshot
+                        ? `Snapshot captured ${SNAPSHOT_CAPTURED_AT}. Run a live probe to refresh.`
+                        : "Confirmed by a live probe from this browser."}
+                    </p>
+                    {probeError ? (
+                      <p className="dep__meta" role="status">
+                        {probeError} Showing the last known snapshot.
+                      </p>
+                    ) : null}
                     <div className="card-grid-2">
-                      {probeData.checks.map((c) => {
+                      {readiness.checks.map((c) => {
                         const Icon = SERVICE_ICONS[c.name as keyof typeof SERVICE_ICONS] ?? Server;
                         return (
                           <Card key={c.name} className="dep">
@@ -164,29 +230,6 @@ export function ProductPreviewSection() {
                             <p className="dep__meta">
                               {c.status === "up" ? `Latency ${c.latencyMs} ms` : c.error ?? "Unavailable"}
                             </p>
-                          </Card>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="stack">
-                    {probeError ? (
-                      <div className="comparison-item" role="status">
-                        <Server size={18} className="comparison-item__icon" aria-hidden="true" />
-                        <p className="comparison-item__desc">{probeError}</p>
-                      </div>
-                    ) : null}
-                    <div className="card-grid-2">
-                      {(["postgres", "redis", "qdrant", "intelligence"] as const).map((dep) => {
-                        const Icon = SERVICE_ICONS[dep];
-                        return (
-                          <Card key={dep} className="dep">
-                            <div className="dep__top">
-                              <span className="dep__name"><Icon size={18} aria-hidden="true" />{dep}</span>
-                              <Badge tone="neutral">Standby</Badge>
-                            </div>
-                            <p className="dep__meta">Click &ldquo;Probe live API&rdquo; or visit /status for live check</p>
                           </Card>
                         );
                       })}

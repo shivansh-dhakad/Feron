@@ -45,7 +45,7 @@ export function EvaluationSection() {
             Evaluation methodology and evidence boundaries
           </h2>
           <p className="section-head__desc">
-            MaintIQ reports only verified measurements from executed tests and trained models.
+            FERON reports only verified measurements from executed tests and trained models.
             No quality or latency benchmark is published without the required reviewed data,
             provenance, and persisted run output.
           </p>

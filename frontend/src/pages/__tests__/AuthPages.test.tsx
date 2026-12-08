@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { getPermissionsForRole, type AuthStateData, type Role } from "@maintiq/contracts";
+import { getPermissionsForRole, type AuthStateData, type Role } from "@feron/contracts";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -77,7 +77,7 @@ describe("Authentication and RBAC frontend", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: /sign in to maintiq/i })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /sign in to feron/i })).toBeInTheDocument();
     });
   });
 
@@ -91,7 +91,7 @@ describe("Authentication and RBAC frontend", () => {
       </MemoryRouter>,
     );
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: /sign in to maintiq/i })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /sign in to feron/i })).toBeInTheDocument();
     });
   });
 
@@ -131,13 +131,13 @@ describe("Authentication and RBAC frontend", () => {
       </MemoryRouter>,
     );
 
-    await user.type(screen.getByLabelText(/work email/i), "admin@maintiq.test");
+    await user.type(screen.getByLabelText(/work email/i), "admin@feron.test");
     await user.type(screen.getByLabelText(/password/i), "Local-Only-Strong-2026!");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
     await waitFor(() => {
       expect(loginBody).toEqual({
-        email: "admin@maintiq.test",
+        email: "admin@feron.test",
         password: "Local-Only-Strong-2026!",
       });
     });
@@ -151,7 +151,7 @@ describe("Authentication and RBAC frontend", () => {
   });
 
   it("directly signs in to the selected local demo role without a password", async () => {
-    const authState = makeAuthState("MAINTENANCE_ENGINEER", "engineer@maintiq.test");
+    const authState = makeAuthState("MAINTENANCE_ENGINEER", "engineer@feron.test");
     const user = userEvent.setup();
     let demoLoginBody: Record<string, unknown> | undefined;
     let hasLoggedIn = false;
@@ -204,7 +204,7 @@ describe("Authentication and RBAC frontend", () => {
         <App />
       </MemoryRouter>,
     );
-    expect(screen.getByRole("heading", { name: /create your maintiq organization/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /create your feron organization/i })).toBeInTheDocument();
     expect(screen.getByRole("list", { name: /password policy requirements/i })).toBeInTheDocument();
     unmount();
 

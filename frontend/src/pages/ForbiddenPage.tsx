@@ -1,4 +1,4 @@
-import type { Permission } from "@maintiq/contracts";
+import type { Permission } from "@feron/contracts";
 import { Link } from "react-router-dom";
 import { Card, ErrorState, ResponsiveContainer } from "../components/ui";
 

@@ -8,7 +8,7 @@ export function DocumentationPage() {
       <ResponsiveContainer>
         <PageHeader
           eyebrow="Documentation"
-          title="MaintIQ Architecture & Platform Reference"
+          title="FERON Architecture & Platform Reference"
           description="Technical reference for service boundaries, API contracts, retrieval, model integration, and evaluation limits."
           actions={
             <Link to="/status" className="btn btn--secondary">

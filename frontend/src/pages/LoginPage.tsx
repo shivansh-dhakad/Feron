@@ -1,4 +1,4 @@
-import { LoginRequestSchema } from "@maintiq/contracts";
+import { LoginRequestSchema } from "@feron/contracts";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AlertCircle, CheckCircle2, LogIn, Mail } from "lucide-react";
@@ -101,7 +101,7 @@ export function LoginPage() {
       <ResponsiveContainer size="narrow">
         <PageHeader
           eyebrow="Workspace Access"
-          title="Sign in to MaintIQ"
+          title="Sign in to FERON"
           description="Access organization-scoped diagnostics, technical documentation, and maintenance reports."
         />
 

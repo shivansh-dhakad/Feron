@@ -20,8 +20,8 @@ const LABELS: Record<string, string> = {
 
 function describeError(error: unknown): string {
   if (error instanceof ApiClientError) {
-    if (error.kind === "network") return "The MaintIQ API could not be reached. Confirm the API process is running and the dev proxy target is correct.";
-    if (error.kind === "timeout") return "The MaintIQ API did not respond in time.";
+    if (error.kind === "network") return "The FERON API could not be reached. Confirm the API process is running and the dev proxy target is correct.";
+    if (error.kind === "timeout") return "The FERON API did not respond in time.";
     return error.message;
   }
   return "An unexpected error occurred while loading system status.";

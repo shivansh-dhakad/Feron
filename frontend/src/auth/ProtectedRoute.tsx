@@ -1,4 +1,4 @@
-import type { Permission } from "@maintiq/contracts";
+import type { Permission } from "@feron/contracts";
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { Card, LoadingIndicator, ResponsiveContainer } from "../components/ui";

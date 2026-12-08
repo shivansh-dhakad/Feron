@@ -1,5 +1,5 @@
 import { ClipboardList, Cpu, FileCheck2, History, LineChart, Search } from "lucide-react";
-import { Badge, Card } from "../ui";
+import { AnimatedContent, Badge, Card } from "../ui";
 
 const CAPABILITIES = [
   {
@@ -50,35 +50,18 @@ export function CapabilitiesSection() {
   return (
     <section id="capabilities" className="landing-section" aria-labelledby="capabilities-heading">
       <div className="container">
-        <div className="split-grid split-grid--weighted" style={{ marginBottom: "var(--space-6)", alignItems: "end" }}>
-          <div className="section-head" style={{ marginBottom: 0 }}>
-            <span className="section-head__eyebrow">Core Capabilities</span>
-            <h2 id="capabilities-heading" className="section-head__title">
-              Six integrated capabilities built for reliability engineering
-            </h2>
-            <p className="section-head__desc">
-              Every module is purpose-built for rotating industrial equipment—connecting sensor
-              diagnostics directly to verified technical documentation and maintenance execution.
-            </p>
-          </div>
-
-          <figure className="media-frame" style={{ margin: 0 }}>
-            <img
-              src="/images/industrial-machinery.webp"
-              alt="Automated industrial machinery and heavy robotic assembly line inside a manufacturing plant"
-              width={1200}
-              height={800}
-              loading="lazy"
-              decoding="async"
-              className="media-frame__img media-frame__img--wide"
-            />
-            <figcaption className="media-frame__caption">
-              <span>TARGET FLEET: CONTINUOUS PRODUCTION MACHINERY</span>
-              <span>MOTORS · BEARINGS</span>
-            </figcaption>
-          </figure>
+        <div className="section-head" style={{ marginBottom: "var(--space-5)" }}>
+          <span className="section-head__eyebrow">Core Capabilities</span>
+          <h2 id="capabilities-heading" className="section-head__title">
+            Six integrated capabilities built for reliability engineering
+          </h2>
+          <p className="section-head__desc">
+            Every module is purpose-built for rotating industrial equipment—connecting sensor
+            diagnostics directly to verified technical documentation and maintenance execution.
+          </p>
         </div>
 
+        <AnimatedContent distance={26} stagger={0.06} duration={0.7} threshold={0.05}>
         <ul className="card-grid-3" style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {CAPABILITIES.map(({ title, badge, icon: Icon, desc, spec }) => (
             <li key={title}>
@@ -98,6 +81,7 @@ export function CapabilitiesSection() {
             </li>
           ))}
         </ul>
+        </AnimatedContent>
       </div>
     </section>
   );

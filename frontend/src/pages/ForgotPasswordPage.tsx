@@ -1,4 +1,4 @@
-import { ForgotPasswordRequestSchema } from "@maintiq/contracts";
+import { ForgotPasswordRequestSchema } from "@feron/contracts";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { AlertCircle, CheckCircle2, Mail } from "lucide-react";
@@ -41,7 +41,7 @@ export function ForgotPasswordPage() {
         <PageHeader
           eyebrow="Password Recovery"
           title="Forgot password"
-          description="Request a single-use password reset link for your MaintIQ account."
+          description="Request a single-use password reset link for your FERON account."
         />
 
         <Card title="Reset Request">

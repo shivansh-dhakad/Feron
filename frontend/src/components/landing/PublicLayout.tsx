@@ -4,23 +4,28 @@ import { PublicFooter } from "./PublicFooter";
 import { PublicNavbar } from "./PublicNavbar";
 
 export function PublicLayout() {
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, key } = useLocation();
 
+  // `key` changes on every navigation, so clicking the active section link again re-scrolls to it.
   useEffect(() => {
-    if (hash) {
-      const target = document.getElementById(hash.slice(1));
-      if (target && typeof target.scrollIntoView === "function") {
-        target.scrollIntoView({ behavior: "auto" });
-        return;
-      }
+    if (!hash) {
+      window.scrollTo?.(0, 0);
+      return;
     }
-    window.scrollTo?.(0, 0);
-  }, [pathname, hash]);
+
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    document
+      .getElementById(hash.slice(1))
+      ?.scrollIntoView?.({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }, [pathname, hash, key]);
+
+  // The sign-in page is a focused, full-screen flow, so the top navigation is hidden there.
+  const hideNavbar = pathname === "/login";
 
   return (
     <div className="public-page">
       <a className="skip-link" href="#main-content">Skip to main content</a>
-      <PublicNavbar />
+      {hideNavbar ? null : <PublicNavbar />}
       <main id="main-content" className="public-main" tabIndex={-1}>
         <Outlet />
       </main>

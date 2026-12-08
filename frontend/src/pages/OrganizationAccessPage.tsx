@@ -5,7 +5,7 @@ import {
   OrgMemberResponseSchema,
   RoleSchema,
   type Role,
-} from "@maintiq/contracts";
+} from "@feron/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { AlertCircle, CheckCircle2, Shield, UserPlus, Users } from "lucide-react";
