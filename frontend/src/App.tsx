@@ -22,6 +22,12 @@ import { UnauthorizedPage } from "./pages/UnauthorizedPage";
 import { VerifyEmailPage } from "./pages/VerifyEmailPage";
 import { ThemeProvider } from "./theme/ThemeProvider";
 import {
+  AdminAssetsPage,
+  AdminOverviewPage,
+  AdminPerformancePage,
+  AdminSystemPage,
+  AdminTeamPage,
+  AdminWorkOrdersPage,
   CacheAnalyticsPage,
   DesignSystemPage,
   DiagnosticsPage,
@@ -148,6 +154,12 @@ export function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route path="admin" element={<ProtectedRoute requiredPermission="settings:view_audit"><AdminOverviewPage /></ProtectedRoute>} />
+              <Route path="admin/assets" element={<ProtectedRoute requiredPermission="settings:view_audit"><AdminAssetsPage /></ProtectedRoute>} />
+              <Route path="admin/work-orders" element={<ProtectedRoute requiredPermission="settings:view_audit"><AdminWorkOrdersPage /></ProtectedRoute>} />
+              <Route path="admin/team" element={<ProtectedRoute requiredPermission="settings:view_audit"><AdminTeamPage /></ProtectedRoute>} />
+              <Route path="admin/performance" element={<ProtectedRoute requiredPermission="settings:view_audit"><AdminPerformancePage /></ProtectedRoute>} />
+              <Route path="admin/system" element={<ProtectedRoute requiredPermission="settings:view_audit"><AdminSystemPage /></ProtectedRoute>} />
               <Route
                 path="profile"
                 element={

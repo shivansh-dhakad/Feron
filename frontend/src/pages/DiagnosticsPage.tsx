@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, FileUp, RefreshCw, ShieldCheck } from "lucide-react";
+import { Activity, FileUp, FlaskConical, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { z } from "zod";
 import {
@@ -16,8 +16,8 @@ import {
 import { useAuth } from "../auth/AuthProvider";
 import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingIndicator, PageHeader, ResponsiveContainer, Select } from "../components/ui";
 import { ApiClientError, apiMutate } from "../lib/api";
-import { DiagnosticSchema, MachineSchema, getData } from "../lib/workspace";
-import { healthIndex, healthOf } from "../lib/admin";
+import { DiagnosticSchema, MachineSchema, getData, type Machine } from "../lib/workspace";
+import { assetProfile, formatDateTime, healthIndex, healthOf, type HealthEntry } from "../lib/admin";
 
 const MachineListSchema = z.object({ items: z.array(MachineSchema) });
 const DiagnosticListSchema = z.array(DiagnosticSchema);
@@ -34,6 +34,14 @@ const DiagnosticResponseSchema = z.object({ success: z.literal(true), data: Diag
 
 type Metadata = { rpm: string; load_pct: string; power_kw: string; age_years: string; temperature_c: string; machine_type: string; bearing_model: string; sensor_mount: string };
 const emptyMetadata: Metadata = { rpm: "", load_pct: "", power_kw: "", age_years: "", temperature_c: "", machine_type: "", bearing_model: "", sensor_mount: "" };
+const demoMetadata: Metadata = { rpm: "1480", load_pct: "72", power_kw: "75", age_years: "5", temperature_c: "58", machine_type: "pump", bearing_model: "6205", sensor_mount: "bearing_housing" };
+
+function demoSignal(): number[] {
+  return Array.from({ length: 2048 }, (_, i) => {
+    const t = i / 2048;
+    return Math.sin(2 * Math.PI * 24.7 * t) + 0.35 * Math.sin(2 * Math.PI * 49.4 * t) + (Math.random() - 0.5) * 0.15;
+  });
+}
 
 function parseSignal(text: string): number[] {
   const cells = text.trim().split(/[,\s;]+/).filter(Boolean);
@@ -49,10 +57,119 @@ function resultFrom(value: unknown) {
   return parsed.success ? parsed.data : null;
 }
 
+function runningYears(machine: Machine): { years: string; since: string } {
+  const installed = assetProfile(machine).installedAt;
+  if (installed) {
+    const time = new Date(installed).getTime();
+    if (Number.isFinite(time)) {
+      return { years: `${((Date.now() - time) / (365.25 * 86_400_000)).toFixed(1)} yrs`, since: String(new Date(time).getFullYear()) };
+    }
+  }
+  const age = (machine.metadata as Record<string, unknown> | null | undefined)?.["ageYears"];
+  if (typeof age === "number" && Number.isFinite(age)) return { years: `${age} yrs`, since: String(new Date().getFullYear() - Math.round(age)) };
+  return { years: "—", since: "—" };
+}
+
+const HEALTH_LABEL = { healthy: "Healthy", attention: "Needs attention", not_assessed: "Not assessed" } as const;
+const HEALTH_TONE = { healthy: "success", attention: "warning", not_assessed: "neutral" } as const;
+
+function HealthReport({ machines, index }: { machines: Machine[]; index: Map<string, HealthEntry> }) {
+  const [search, setSearch] = useState("");
+  const [healthFilter, setHealthFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+
+  const rows = useMemo(() => machines.filter((machine) => !machine.archivedAt).map((machine) => {
+    const health = healthOf(machine.id, index);
+    const diagnostic = index.get(machine.id)?.diagnostic;
+    return { machine, health, diagnostic, ...runningYears(machine) };
+  }), [machines, index]);
+
+  const counts = useMemo(() => ({
+    total: rows.length,
+    healthy: rows.filter((row) => row.health === "healthy").length,
+    attention: rows.filter((row) => row.health === "attention").length,
+    notAssessed: rows.filter((row) => row.health === "not_assessed").length,
+  }), [rows]);
+
+  const visible = rows.filter((row) => {
+    const needle = search.trim().toLowerCase();
+    if (needle && !`${row.machine.name} ${row.machine.externalId ?? ""} ${row.machine.location ?? ""}`.toLowerCase().includes(needle)) return false;
+    if (healthFilter && row.health !== healthFilter) return false;
+    if (typeFilter && row.machine.category !== typeFilter) return false;
+    return true;
+  });
+
+  const condition = (row: (typeof rows)[number]) =>
+    row.health === "attention" ? `Needs inspection${row.diagnostic?.faultClass ? ` · ${row.diagnostic.faultClass.replaceAll("_", " ")}` : ""}`
+      : row.health === "healthy" ? "Operating normally" : "No diagnostic on record";
+
+  return (
+    <Card title="Machine health report" headerAction={<ShieldCheck size={18} aria-hidden="true" />}>
+      <div className="stack">
+        <div className="workspace-summary-tiles">
+          <div className="workspace-summary-tile"><strong>{counts.total}</strong><span>Machines</span></div>
+          <div className="workspace-summary-tile"><strong>{counts.healthy}</strong><span>Healthy</span></div>
+          <div className="workspace-summary-tile"><strong>{counts.attention}</strong><span>Need attention</span></div>
+          <div className="workspace-summary-tile"><strong>{counts.notAssessed}</strong><span>Not assessed</span></div>
+        </div>
+        <div className="admin-toolbar">
+          <label className="workspace-search">
+            <Search size={17} aria-hidden="true" />
+            <span className="sr-only">Search machines</span>
+            <input className="control" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search machine, ID or location" />
+          </label>
+          <Select label="Health" value={healthFilter} options={[{ value: "", label: "All" }, { value: "healthy", label: "Healthy" }, { value: "attention", label: "Needs attention" }, { value: "not_assessed", label: "Not assessed" }]} onChange={(event) => setHealthFilter(event.target.value)} />
+          <Select label="Machine type" value={typeFilter} options={[{ value: "", label: "All types" }, { value: "ELECTRIC_MOTOR", label: "Electric motor" }, { value: "ROLLING_BEARING", label: "Rolling bearing" }, { value: "OTHER", label: "Other" }]} onChange={(event) => setTypeFilter(event.target.value)} />
+        </div>
+        {visible.length ? (
+          <>
+            <div className="workspace-table-desktop">
+              <table className="schema-table">
+                <thead>
+                  <tr><th>Machine</th><th>Type</th><th>Health</th><th>Latest finding</th><th>Confidence</th><th>Running</th><th>Since</th><th>Last diagnosed</th><th>Condition</th></tr>
+                </thead>
+                <tbody>
+                  {visible.map((row) => (
+                    <tr key={row.machine.id}>
+                      <td><strong>{row.machine.name}</strong><br /><small className="workspace-muted">{row.machine.externalId ?? "No plant ID"}</small></td>
+                      <td>{row.machine.category.replaceAll("_", " ").toLowerCase()}</td>
+                      <td><Badge tone={HEALTH_TONE[row.health]}>{HEALTH_LABEL[row.health]}</Badge></td>
+                      <td>{row.diagnostic?.faultClass ? row.diagnostic.faultClass.replaceAll("_", " ") : "—"}</td>
+                      <td>{row.diagnostic?.confidence == null ? "—" : `${(row.diagnostic.confidence * 100).toFixed(1)}%`}</td>
+                      <td>{row.years}</td>
+                      <td>{row.since}</td>
+                      <td>{row.diagnostic?.createdAt ? formatDateTime(row.diagnostic.createdAt) : "Never"}</td>
+                      <td>{condition(row)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="workspace-mobile-list">
+              {visible.map((row) => (
+                <article className="workspace-mobile-card" key={row.machine.id}>
+                  <div className="workspace-card-heading"><strong>{row.machine.name}</strong><Badge tone={HEALTH_TONE[row.health]}>{HEALTH_LABEL[row.health]}</Badge></div>
+                  <dl className="workspace-details workspace-details--compact">
+                    <div><dt>Running</dt><dd>{row.years}</dd></div>
+                    <div><dt>Since</dt><dd>{row.since}</dd></div>
+                    <div><dt>Confidence</dt><dd>{row.diagnostic?.confidence == null ? "—" : `${(row.diagnostic.confidence * 100).toFixed(1)}%`}</dd></div>
+                    <div><dt>Condition</dt><dd>{condition(row)}</dd></div>
+                  </dl>
+                </article>
+              ))}
+            </div>
+          </>
+        ) : <EmptyState title="No machines match" description="Adjust the filters, or run diagnostics to build the health report." />}
+      </div>
+    </Card>
+  );
+}
+
 export function DiagnosticsPage() {
   const { activeOrganization, hasPermission } = useAuth();
   const queryClient = useQueryClient();
-  const canRun = hasPermission("diagnostics:run");
+  const isAdmin = activeOrganization?.role === "ADMIN";
+  const canRun = hasPermission("diagnostics:run") && !isAdmin;
   const machinesQuery = useQuery({
     queryKey: ["workspace", "machines", activeOrganization?.organizationId],
     queryFn: ({ signal }) => getData("/machines?page=1&pageSize=100", MachineListSchema, signal),
@@ -64,18 +181,20 @@ export function DiagnosticsPage() {
   const [machineId, setMachineId] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [signal, setSignal] = useState<number[] | null>(null);
+  const [usingDemo, setUsingDemo] = useState(false);
   const [metadata, setMetadata] = useState<Metadata>(emptyMetadata);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
-  const [demoRunning, setDemoRunning] = useState(false);
   const [prediction, setPrediction] = useState<ReturnType<typeof resultFrom>>(null);
 
-  const machineOptions = useMemo(() => machinesQuery.data?.items.map((machine) => ({ value: machine.id, label: `${machine.name} · ${machine.category.replaceAll("_", " ").toLowerCase()}` })) ?? [], [machinesQuery.data?.items]);
+  const machineItems = machinesQuery.data?.items ?? [];
+  const machineOptions = useMemo(() => machineItems.filter((machine) => !machine.archivedAt).map((machine) => ({ value: machine.id, label: `${machine.name} · ${machine.category.replaceAll("_", " ").toLowerCase()}` })), [machineItems]);
   const featureColumns = Array.isArray(prediction?.featureInformation["columns"])
     ? prediction.featureInformation["columns"].filter((column): column is string => typeof column === "string")
     : [];
   const setMetaField = (key: keyof Metadata) => (event: ChangeEvent<HTMLInputElement>) => setMetadata((current) => ({ ...current, [key]: event.target.value }));
+  const healthIdx = useMemo(() => healthIndex(diagnosticsQuery.data ?? []), [diagnosticsQuery.data]);
 
   async function selectFile(nextFile: File | null) {
     setError(null);
@@ -83,6 +202,7 @@ export function DiagnosticsPage() {
     setPrediction(null);
     setFile(null);
     setSignal(null);
+    setUsingDemo(false);
     if (!nextFile) return;
     if (!/\.(csv|txt)$/i.test(nextFile.name)) {
       setError("Choose a CSV or TXT file containing one vibration sample per value.");
@@ -102,30 +222,27 @@ export function DiagnosticsPage() {
     }
   }
 
-  async function runDiagnostic(event: FormEvent) {
-    event.preventDefault();
+  function loadDemoData() {
     setError(null);
-    setNotice(null);
-    if (!machineId || !signal) {
-      setError("Select a machine and a valid sensor signal.");
-      return;
-    }
-    const numericMetadata = Object.fromEntries(Object.entries(metadata).filter(([key]) => key !== "machine_type" && key !== "bearing_model" && key !== "sensor_mount").map(([key, value]) => [key, Number(value)]));
-    if (Object.values(numericMetadata).some((value) => !Number.isFinite(value)) || !metadata.machine_type.trim() || !metadata.bearing_model.trim() || !metadata.sensor_mount.trim()) {
-      setError("Complete all sensor and operating metadata fields before running the model.");
-      return;
-    }
+    setPrediction(null);
+    setFile(null);
+    setSignal(demoSignal());
+    setUsingDemo(true);
+    setMetadata(demoMetadata);
+    const target = machineId || machineOptions[0]?.value || "";
+    if (target) setMachineId(target);
+    setNotice("Demo vibration signal and operating data loaded. Choose a machine if needed, then run the diagnostic.");
+  }
+
+  async function submit(body: unknown, success: string) {
     setRunning(true);
+    setError(null);
     try {
-      const response = await apiMutate("POST", "/diagnostics/predict", {
-        schema: DiagnosticResponseSchema,
-        body: { machineId, signal, samplingFrequencyHz: 2048, metadata: { ...numericMetadata, machine_type: metadata.machine_type, bearing_model: metadata.bearing_model, sensor_mount: metadata.sensor_mount } },
-        timeoutMs: 30_000,
-      });
+      const response = await apiMutate("POST", "/diagnostics/predict", { schema: DiagnosticResponseSchema, body, timeoutMs: 30_000 });
       setPrediction(resultFrom(response.data.result));
-      setNotice("Diagnostic completed and saved to this organization’s history.");
+      setNotice(success);
       await queryClient.invalidateQueries({ queryKey: ["workspace", "diagnostics"] });
-      await queryClient.invalidateQueries({ queryKey: ["workspace", "machine-history", machineId] });
+      await queryClient.invalidateQueries({ queryKey: ["workspace", "machine-history"] });
     } catch (reason) {
       setError(reason instanceof ApiClientError ? reason.message : "Diagnostic could not be completed.");
     } finally {
@@ -133,127 +250,130 @@ export function DiagnosticsPage() {
     }
   }
 
-  async function runDemoDiagnostic() {
-    const machine = machinesQuery.data?.items?.[0];
-    if (!machine) {
-      setError("No machines available for demo diagnostic.");
+  async function runDiagnostic(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+    if (!machineId || !signal) {
+      setError("Select a machine and provide a valid sensor signal (upload a file or load demo data).");
       return;
     }
-    setDemoRunning(true);
-    setError(null);
-    try {
-      const signal = Array.from({ length: 2048 }, (_, i) => Math.sin((2 * Math.PI * 50 * i) / 2048) + (Math.random() - 0.5) * 0.1);
-      const response = await apiMutate("POST", "/diagnostics/predict", {
-        schema: DiagnosticResponseSchema,
-        body: { machineId: machine.id, signal, samplingFrequencyHz: 2048, metadata: { rpm: 1500, load_pct: 60, power_kw: 75, age_years: 5, temperature_c: 45, machine_type: machine.category, bearing_model: machine.model ?? "6205", sensor_mount: "DE" } },
-        timeoutMs: 30_000,
-      });
-      setPrediction(resultFrom(response.data.result));
-      setNotice("Demo diagnostic completed and saved.");
-      await queryClient.invalidateQueries({ queryKey: ["workspace", "diagnostics"] });
-    } catch (reason) {
-      setError(reason instanceof ApiClientError ? reason.message : "Demo diagnostic could not be completed.");
-    } finally {
-      setDemoRunning(false);
+    const numericMetadata = Object.fromEntries(Object.entries(metadata).filter(([key]) => key !== "machine_type" && key !== "bearing_model" && key !== "sensor_mount").map(([key, value]) => [key, Number(value)]));
+    if (Object.values(numericMetadata).some((value) => !Number.isFinite(value)) || !metadata.machine_type.trim() || !metadata.bearing_model.trim() || !metadata.sensor_mount.trim()) {
+      setError("Complete all sensor and operating metadata fields before running the model.");
+      return;
     }
+    await submit(
+      { machineId, signal, samplingFrequencyHz: 2048, metadata: { ...numericMetadata, machine_type: metadata.machine_type, bearing_model: metadata.bearing_model, sensor_mount: metadata.sensor_mount } },
+      "Diagnostic completed and saved to this organization’s history.",
+    );
   }
 
-  const healthIdx = useMemo(() => healthIndex(diagnosticsQuery.data ?? []), [diagnosticsQuery.data]);
+  async function runDemoDiagnostic() {
+    const target = machineId || machineOptions[0]?.value;
+    if (!target) {
+      setError("No machines available for a demo diagnostic.");
+      return;
+    }
+    setNotice(null);
+    await submit(
+      { machineId: target, signal: demoSignal(), samplingFrequencyHz: 2048, metadata: { rpm: 1480, load_pct: 72, power_kw: 75, age_years: 5, temperature_c: 58, machine_type: "pump", bearing_model: "6205", sensor_mount: "bearing_housing" } },
+      "Demo diagnostic completed and saved.",
+    );
+  }
 
   return (
     <ResponsiveContainer size="wide">
-      <PageHeader eyebrow="Condition monitoring" title="Diagnostics" description="Validate a vibration signal, run the organization’s configured model, and review the persisted prediction." actions={canRun ? <Button leadingIcon={<Activity size={16} aria-hidden="true" />} loading={demoRunning} onClick={() => void runDemoDiagnostic()}>Run demo diagnostic</Button> : undefined} />
+      <PageHeader
+        eyebrow="Condition monitoring"
+        title={isAdmin ? "Diagnostic reports" : "Diagnostics"}
+        description={isAdmin ? "Fleet-wide health, running years and condition for every machine, drawn from completed diagnostics." : "Validate a vibration signal, run the organization’s configured model, and review the persisted prediction."}
+        actions={canRun ? <Button leadingIcon={<Activity size={16} aria-hidden="true" />} loading={running} onClick={() => void runDemoDiagnostic()}>Run demo diagnostic</Button> : undefined}
+      />
       <div className="stack">
         {notice ? <p className="workspace-success" role="status">{notice}</p> : null}
         {error ? <p className="workspace-error" role="alert">{error}</p> : null}
-        <div className="grid grid--2">
-          <Card title="Run a vibration diagnostic" headerAction={<Activity size={18} aria-hidden="true" />}>
-            {canRun ? (
-              <form className="stack" onSubmit={(event) => void runDiagnostic(event)}>
-                {machinesQuery.isPending ? <LoadingIndicator label="Loading machines" /> : machinesQuery.isError ? <ErrorState title="Machines unavailable" description="Retry to load machines before starting a diagnostic." action={<Button variant="secondary" onClick={() => void machinesQuery.refetch()}>Retry</Button>} /> : (
-                  <>
-                    <Select label="Machine" value={machineId} placeholder="Choose a machine" options={machineOptions} onChange={(event) => {
-                      setMachineId(event.target.value);
-                      const selected = machinesQuery.data?.items.find((item) => item.id === event.target.value);
-                      if (selected) setMetadata((current) => ({ ...current, machine_type: selected.category, bearing_model: selected.model ?? current.bearing_model }));
-                    }} />
-                    <label className="field">
-                      <span className="field__label">Vibration signal (CSV or TXT)</span>
-                      <input className="control workspace-file-input" type="file" accept=".csv,.txt,text/csv,text/plain" disabled={running} onChange={(event) => void selectFile(event.target.files?.[0] ?? null)} />
-                      <span className="field__hint">Exactly 2,048 finite numeric samples; sampled at 2,048 Hz. Data is processed for this run and not stored as a source file.</span>
-                    </label>
-                    {file && signal ? <div className="workspace-file-summary"><FileUp size={16} aria-hidden="true" /><span>{file.name}</span><Badge tone="success">{signal.length.toLocaleString()} samples</Badge></div> : null}
-                    <div className="workspace-form-grid">
-                      <Input label="RPM" type="number" min="1" value={metadata.rpm} onChange={setMetaField("rpm")} required />
-                      <Input label="Load (%)" type="number" min="0" max="100" value={metadata.load_pct} onChange={setMetaField("load_pct")} required />
-                      <Input label="Power (kW)" type="number" min="0.1" value={metadata.power_kw} onChange={setMetaField("power_kw")} required />
-                      <Input label="Machine age (years)" type="number" min="0" value={metadata.age_years} onChange={setMetaField("age_years")} required />
-                      <Input label="Temperature (°C)" type="number" value={metadata.temperature_c} onChange={setMetaField("temperature_c")} required />
-                      <Input label="Machine type" value={metadata.machine_type} onChange={setMetaField("machine_type")} required />
-                      <Input label="Bearing model" value={metadata.bearing_model} onChange={setMetaField("bearing_model")} required />
-                      <Input label="Sensor mount" value={metadata.sensor_mount} onChange={setMetaField("sensor_mount")} required />
-                    </div>
-                    <div className="row">
-                      <Button type="submit" loading={running} disabled={!machineId || !signal} leadingIcon={<Activity size={16} aria-hidden="true" />}>{running ? "Running diagnostic…" : "Run diagnostic"}</Button>
-                      {running ? <span className="workspace-muted">Validating signal and waiting for model inference</span> : null}
-                    </div>
-                  </>
-                )}
-              </form>
-            ) : <EmptyState title="Diagnostic permission required" description="Your organization role does not allow running diagnostics." />}
-          </Card>
-          <Card title="Latest diagnostic result" headerAction={<ShieldCheck size={18} aria-hidden="true" />}>
-            {prediction ? (
-              <div className="stack">
-                <div className="workspace-result-head"><span className="workspace-result-label">Predicted class</span><strong>{prediction.predictedFault.replaceAll("_", " ")}</strong><Badge tone={prediction.predictedFault === "healthy" ? "success" : "warning"}>{(prediction.confidence * 100).toFixed(1)}% confidence</Badge></div>
-                <div className="workspace-chart workspace-chart--tall">
-                  <ChartContainer width="100%" height="100%">
-                    <BarChart data={Object.entries(prediction.classProbabilities).map(([fault, probability]) => ({ fault: fault.replaceAll("_", " "), probability: probability * 100 }))} layout="vertical" margin={{ left: 16, right: 20 }}>
-                      <CartesianGrid stroke="var(--color-border)" horizontal={false} />
-                      <XAxis type="number" domain={[0, 100]} unit="%" tick={{ fill: "var(--color-text-muted)", fontSize: 11 }} />
-                      <YAxis type="category" dataKey="fault" width={104} tick={{ fill: "var(--color-text-muted)", fontSize: 11 }} />
-                      <Tooltip formatter={(value) => [`${Number(value).toFixed(1)}%`, "Probability"]} />
-                      <Bar dataKey="probability" name="Probability" fill="var(--color-accent)" radius={[0, 4, 4, 0]} />
-                    </BarChart>
-                  </ChartContainer>
+
+        {machinesQuery.isPending ? <LoadingIndicator label="Loading machines" /> : machinesQuery.isError ? (
+          <Card><ErrorState title="Machines unavailable" description="Retry to load machines." action={<Button variant="secondary" onClick={() => void machinesQuery.refetch()}>Retry</Button>} /></Card>
+        ) : isAdmin ? (
+          <HealthReport machines={machineItems} index={healthIdx} />
+        ) : null}
+
+        {!isAdmin ? (
+          <div className="grid grid--2">
+            <Card title="Run a vibration diagnostic" headerAction={<Activity size={18} aria-hidden="true" />}>
+              {canRun ? (
+                <form className="stack" onSubmit={(event) => void runDiagnostic(event)}>
+                  {machinesQuery.isPending ? <LoadingIndicator label="Loading machines" /> : (
+                    <>
+                      <Select label="Machine" value={machineId} placeholder="Choose a machine" options={machineOptions} onChange={(event) => {
+                        setMachineId(event.target.value);
+                        const selected = machineItems.find((item) => item.id === event.target.value);
+                        if (selected) setMetadata((current) => ({ ...current, bearing_model: selected.model ?? current.bearing_model }));
+                      }} />
+                      <div className="row">
+                        <Button variant="secondary" leadingIcon={<FlaskConical size={16} aria-hidden="true" />} onClick={loadDemoData} disabled={running}>Load demo data</Button>
+                        <span className="workspace-muted">Fills a sample signal and operating values for testing.</span>
+                      </div>
+                      <label className="field">
+                        <span className="field__label">Vibration signal (CSV or TXT)</span>
+                        <input className="control workspace-file-input" type="file" accept=".csv,.txt,text/csv,text/plain" disabled={running} onChange={(event) => void selectFile(event.target.files?.[0] ?? null)} />
+                        <span className="field__hint">Exactly 2,048 finite numeric samples at 2,048 Hz. Not stored as a source file.</span>
+                      </label>
+                      {file && signal ? <div className="workspace-file-summary"><FileUp size={16} aria-hidden="true" /><span>{file.name}</span><Badge tone="success">{signal.length.toLocaleString()} samples</Badge></div> : null}
+                      {usingDemo && signal ? <div className="workspace-file-summary"><FlaskConical size={16} aria-hidden="true" /><span>Demo signal</span><Badge tone="info">{signal.length.toLocaleString()} samples</Badge></div> : null}
+                      <div className="workspace-form-grid">
+                        <Input label="RPM" type="number" min="1" value={metadata.rpm} onChange={setMetaField("rpm")} required />
+                        <Input label="Load (%)" type="number" min="0" max="100" value={metadata.load_pct} onChange={setMetaField("load_pct")} required />
+                        <Input label="Power (kW)" type="number" min="0.1" value={metadata.power_kw} onChange={setMetaField("power_kw")} required />
+                        <Input label="Machine age (years)" type="number" min="0" value={metadata.age_years} onChange={setMetaField("age_years")} required />
+                        <Input label="Temperature (°C)" type="number" value={metadata.temperature_c} onChange={setMetaField("temperature_c")} required />
+                        <Input label="Machine type" value={metadata.machine_type} onChange={setMetaField("machine_type")} required />
+                        <Input label="Bearing model" value={metadata.bearing_model} onChange={setMetaField("bearing_model")} required />
+                        <Input label="Sensor mount" value={metadata.sensor_mount} onChange={setMetaField("sensor_mount")} required />
+                      </div>
+                      <div className="row">
+                        <Button type="submit" loading={running} disabled={!machineId || !signal} leadingIcon={<Activity size={16} aria-hidden="true" />}>{running ? "Running diagnostic…" : "Run diagnostic"}</Button>
+                        {running ? <span className="workspace-muted">Validating signal and waiting for model inference</span> : null}
+                      </div>
+                    </>
+                  )}
+                </form>
+              ) : <EmptyState title="Diagnostic permission required" description="Your organization role does not allow running diagnostics." />}
+            </Card>
+            <Card title="Latest diagnostic result" headerAction={<ShieldCheck size={18} aria-hidden="true" />}>
+              {prediction ? (
+                <div className="stack">
+                  <div className="workspace-result-head"><span className="workspace-result-label">Predicted class</span><strong>{prediction.predictedFault.replaceAll("_", " ")}</strong><Badge tone={prediction.predictedFault === "healthy" ? "success" : "warning"}>{(prediction.confidence * 100).toFixed(1)}% confidence</Badge></div>
+                  <div className="workspace-chart workspace-chart--tall">
+                    <ChartContainer width="100%" height="100%">
+                      <BarChart data={Object.entries(prediction.classProbabilities).map(([fault, probability]) => ({ fault: fault.replaceAll("_", " "), probability: probability * 100 }))} layout="vertical" margin={{ left: 16, right: 20 }}>
+                        <CartesianGrid stroke="var(--color-border)" horizontal={false} />
+                        <XAxis type="number" domain={[0, 100]} unit="%" tick={{ fill: "var(--color-text-muted)", fontSize: 11 }} />
+                        <YAxis type="category" dataKey="fault" width={104} tick={{ fill: "var(--color-text-muted)", fontSize: 11 }} />
+                        <Tooltip formatter={(value) => [`${Number(value).toFixed(1)}%`, "Probability"]} />
+                        <Bar dataKey="probability" name="Probability" fill="var(--color-accent)" radius={[0, 4, 4, 0]} />
+                      </BarChart>
+                    </ChartContainer>
+                  </div>
+                  {signal ? <div><h3 className="workspace-subtitle">Signal preview</h3><div className="workspace-chart workspace-chart--signal"><ChartContainer width="100%" height="100%"><LineChart data={signal.slice(0, 256).map((value, index) => ({ sample: index + 1, amplitude: value }))}><CartesianGrid stroke="var(--color-border)" /><XAxis dataKey="sample" tick={{ fill: "var(--color-text-muted)", fontSize: 10 }} /><YAxis tick={{ fill: "var(--color-text-muted)", fontSize: 10 }} /><Tooltip /><Line type="monotone" dataKey="amplitude" dot={false} stroke="var(--chart-1)" strokeWidth={1.5} /></LineChart></ChartContainer></div></div> : null}
+                  <dl className="workspace-details"><div><dt>Model version</dt><dd>{prediction.modelVersion}</dd></div><div><dt>Inference time</dt><dd>{prediction.processingTimeMs.toFixed(1)} ms</dd></div><div><dt>Features</dt><dd>{featureColumns.length || "—"}</dd></div></dl>
+                  {featureColumns.length ? <div><h3 className="workspace-subtitle">Model feature set</h3><ul className="workspace-feature-tags">{featureColumns.map((column) => <li key={column}>{column}</li>)}</ul></div> : null}
                 </div>
-                {signal ? <div><h3 className="workspace-subtitle">Signal preview</h3><div className="workspace-chart workspace-chart--signal"><ChartContainer width="100%" height="100%"><LineChart data={signal.slice(0, 256).map((value, index) => ({ sample: index + 1, amplitude: value }))}><CartesianGrid stroke="var(--color-border)" /><XAxis dataKey="sample" tick={{ fill: "var(--color-text-muted)", fontSize: 10 }} /><YAxis tick={{ fill: "var(--color-text-muted)", fontSize: 10 }} /><Tooltip /><Line type="monotone" dataKey="amplitude" dot={false} stroke="var(--chart-1)" strokeWidth={1.5} /></LineChart></ChartContainer></div></div> : null}
-                <div className="workspace-details"><div><dt>Model version</dt><dd>{prediction.modelVersion}</dd></div><div><dt>Inference time</dt><dd>{prediction.processingTimeMs.toFixed(1)} ms</dd></div><div><dt>Features</dt><dd>{featureColumns.length || "—"}</dd></div></div>
-                {featureColumns.length ? <div><h3 className="workspace-subtitle">Model feature set</h3><ul className="workspace-feature-tags">{featureColumns.map((column) => <li key={column}>{column}</li>)}</ul></div> : null}
-              </div>
-            ) : <EmptyState title="No prediction in this session" description="Validated inputs and model results will appear here after a diagnostic run." />}
-          </Card>
-        </div>
-        <Card title="Machine health report" headerAction={<ShieldCheck size={18} aria-hidden="true" />}>
-          {machinesQuery.isPending ? <LoadingIndicator label="Loading machines" /> : (
-            <div className="workspace-table-desktop">
-              <table className="schema-table">
-                <thead><tr><th>Machine</th><th>Category</th><th>Health</th><th>Year running (installed)</th><th>Condition</th></tr></thead>
-                <tbody>
-                  {(machinesQuery.data?.items ?? []).map((m) => {
-                    const h = healthOf(m.id, healthIdx);
-                    const installed = (m.metadata as any)?.installedAt;
-                    return (
-                      <tr key={m.id}>
-                        <td><strong>{m.name}</strong></td>
-                        <td>{m.category.replaceAll("_", " ").toLowerCase()}</td>
-                        <td><Badge tone={h === "healthy" ? "success" : h === "attention" ? "warning" : "neutral"}>{h === "not_assessed" ? "Not assessed" : h === "healthy" ? "Healthy" : "Attention"}</Badge></td>
-                        <td>{installed ? new Date(installed).getFullYear() : "—"}</td>
-                        <td>{h === "attention" ? "Needs inspection" : h === "healthy" ? "Operating normally" : "No data"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
+              ) : <EmptyState title="No prediction in this session" description="Load demo data or upload a signal, then run a diagnostic to see results here." />}
+            </Card>
+          </div>
+        ) : null}
+
+        {!isAdmin && !machinesQuery.isPending && !machinesQuery.isError ? <HealthReport machines={machineItems} index={healthIdx} /> : null}
+
         <Card title="Recent diagnostic history" headerAction={<Button size="sm" variant="ghost" leadingIcon={<RefreshCw size={14} aria-hidden="true" />} onClick={() => void diagnosticsQuery.refetch()}>Refresh</Button>}>
           {diagnosticsQuery.isPending ? <LoadingIndicator label="Loading diagnostic history" /> : diagnosticsQuery.isError ? <ErrorState title="Diagnostic history unavailable" description="Try again to load recent runs." action={<Button variant="secondary" onClick={() => void diagnosticsQuery.refetch()}>Retry</Button>} /> : diagnosticsQuery.data?.length ? (
             <div className="workspace-card-grid workspace-card-grid--compact">
               {diagnosticsQuery.data.slice(0, 8).map((item) => <article className="workspace-history-card" key={item.id}><strong>{item.faultClass ?? item.status}</strong><span>{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Time unavailable"}</span><Badge tone={item.status === "COMPLETED" ? "success" : item.status === "FAILED" ? "danger" : "warning"}>{item.status}</Badge></article>)}
             </div>
-          ) : <EmptyState title="No diagnostics recorded" description="Your completed model runs will be listed here." />}
+          ) : <EmptyState title="No diagnostics recorded" description="Completed model runs will be listed here." />}
         </Card>
       </div>
     </ResponsiveContainer>

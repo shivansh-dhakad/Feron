@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, Cog, MapPin, Plus, Search, Settings, Wrench } from "lucide-react";
-import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { Archive, Box, CircleDot, MapPin, Plus, Search, Wrench, Zap } from "lucide-react";
+import { useMemo, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { z } from "zod";
 import { useAuth } from "../auth/AuthProvider";
@@ -47,6 +47,15 @@ const categoryOptions = [
   { value: "OTHER", label: "Other" },
 ];
 
+const HEALTH_LABEL = { healthy: "Healthy", attention: "Defective", not_assessed: "Not assessed" } as const;
+const HEALTH_TONE = { healthy: "success", attention: "warning", not_assessed: "neutral" } as const;
+
+function categoryIcon(category: string, size = 20): ReactNode {
+  if (category === "ELECTRIC_MOTOR") return <span className="machine-icon machine-icon--motor"><Zap size={size} aria-hidden="true" /></span>;
+  if (category === "ROLLING_BEARING") return <span className="machine-icon machine-icon--bearing"><CircleDot size={size} aria-hidden="true" /></span>;
+  return <span className="machine-icon machine-icon--other"><Box size={size} aria-hidden="true" /></span>;
+}
+
 function machineBody(form: MachineForm) {
   return {
     name: form.name.trim(),
@@ -84,6 +93,7 @@ export function MachinesPage() {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [healthFilter, setHealthFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("active");
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyMachine);
   const [error, setError] = useState<string | null>(null);
@@ -102,12 +112,11 @@ export function MachinesPage() {
     const haystack = `${machine.name} ${machine.externalId ?? ""} ${machine.location ?? ""}`.toLowerCase();
     if (search.trim() && !haystack.includes(search.trim().toLowerCase())) return false;
     if (categoryFilter && machine.category !== categoryFilter) return false;
-    if (healthFilter) {
-      const h = healthOf(machine.id, healthIdx);
-      if (healthFilter !== h) return false;
-    }
+    if (healthFilter && healthFilter !== healthOf(machine.id, healthIdx)) return false;
+    if (statusFilter === "active" && machine.archivedAt) return false;
+    if (statusFilter === "archived" && !machine.archivedAt) return false;
     return true;
-  }), [query.data?.items, search, categoryFilter, healthFilter, healthIdx]);
+  }), [query.data?.items, search, categoryFilter, healthFilter, statusFilter, healthIdx]);
 
   async function createMachine(event: FormEvent) {
     event.preventDefault();
@@ -142,33 +151,37 @@ export function MachinesPage() {
           </Card>
         ) : null}
         <div className="admin-toolbar">
-          <label className="workspace-search" style={{ flex: "1 1 18rem" }}>
+          <label className="workspace-search">
             <Search size={17} aria-hidden="true" />
             <span className="sr-only">Search machines</span>
             <input className="control" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search machines, IDs, or locations" />
           </label>
-          <Select label="Type" value={categoryFilter} options={[{ value: "", label: "All types" }, { value: "ELECTRIC_MOTOR", label: "Electric motor" }, { value: "ROLLING_BEARING", label: "Rolling bearing" }, { value: "OTHER", label: "Other" }]} onChange={(event) => setCategoryFilter(event.target.value)} />
-          <Select label="Health" value={healthFilter} options={[{ value: "", label: "All" }, { value: "healthy", label: "Healthy" }, { value: "attention", label: "Attention" }, { value: "not_assessed", label: "Not assessed" }]} onChange={(event) => setHealthFilter(event.target.value)} />
+          <Select label="Machine type" value={categoryFilter} options={[{ value: "", label: "All types" }, ...categoryOptions]} onChange={(event) => setCategoryFilter(event.target.value)} />
+          <Select label="Condition" value={healthFilter} options={[{ value: "", label: "All conditions" }, { value: "healthy", label: "Healthy" }, { value: "attention", label: "Defective (flagged)" }, { value: "not_assessed", label: "Not assessed" }]} onChange={(event) => setHealthFilter(event.target.value)} />
+          <Select label="Status" value={statusFilter} options={[{ value: "active", label: "Active" }, { value: "archived", label: "Archived" }, { value: "", label: "All" }]} onChange={(event) => setStatusFilter(event.target.value)} />
         </div>
         {query.isPending ? <LoadingIndicator label="Loading organization machines" /> : query.isError ? <Card><ErrorState title="Machines could not be loaded" description="The machine list is unavailable. Retry the request." action={<Button variant="secondary" onClick={() => void query.refetch()}>Retry</Button>} /></Card> : filtered.length ? (
           <div className="workspace-card-grid">
-            {filtered.map((machine) => (
-              <Card key={machine.id} as="article" className="workspace-machine-card">
-                <div className="workspace-card-heading">
-                  <span className="workspace-icon-box">{machine.category === "ELECTRIC_MOTOR" ? <Cog size={20} aria-hidden="true" /> : machine.category === "ROLLING_BEARING" ? <Settings size={20} aria-hidden="true" /> : <Wrench size={20} aria-hidden="true" />}</span>
-                  <div><h2>{machine.name}</h2><p>{machine.category.replaceAll("_", " ").toLowerCase()}</p></div>
-                  <Badge tone={machine.archivedAt ? "neutral" : "success"}>{machine.archivedAt ? "Archived" : "Active"}</Badge>
-                </div>
-                <div className="workspace-machine-meta">
-                  <span><MapPin size={14} aria-hidden="true" />{machine.location || "Location not set"}</span>
-                  <span><Wrench size={14} aria-hidden="true" />Criticality {machine.criticality ?? "—"}/5</span>
-                </div>
-                <p className="workspace-muted">{[machine.manufacturer, machine.model, machine.serialNumber].filter(Boolean).join(" · ") || "No manufacturer or model recorded"}</p>
-                <Link to={`/machines/${machine.id}`} className="workspace-text-link">Machine details <span aria-hidden="true">→</span></Link>
-              </Card>
-            ))}
+            {filtered.map((machine) => {
+              const health = healthOf(machine.id, healthIdx);
+              return (
+                <Card key={machine.id} as="article" className="workspace-machine-card">
+                  <div className="workspace-card-heading">
+                    {categoryIcon(machine.category)}
+                    <div><h2>{machine.name}</h2><p>{machine.category.replaceAll("_", " ").toLowerCase()}</p></div>
+                    <Badge tone={machine.archivedAt ? "neutral" : HEALTH_TONE[health]}>{machine.archivedAt ? "Archived" : HEALTH_LABEL[health]}</Badge>
+                  </div>
+                  <div className="workspace-machine-meta">
+                    <span><MapPin size={14} aria-hidden="true" />{machine.location || "Location not set"}</span>
+                    <span><Wrench size={14} aria-hidden="true" />Criticality {machine.criticality ?? "—"}/5</span>
+                  </div>
+                  <p className="workspace-muted">{[machine.manufacturer, machine.model, machine.serialNumber].filter(Boolean).join(" · ") || "No manufacturer or model recorded"}</p>
+                  <Link to={`/machines/${machine.id}`} className="workspace-text-link">Machine details <span aria-hidden="true">→</span></Link>
+                </Card>
+              );
+            })}
           </div>
-        ) : <Card><EmptyState title={search ? "No matching machines" : "No machines yet"} description={search ? "Try a different search term." : "Create the first machine record to organize diagnostics and maintenance history."} action={!search && canWrite ? <Button onClick={() => setShowForm(true)}>Add machine</Button> : undefined} /></Card>}
+        ) : <Card><EmptyState title={search ? "No matching machines" : "No machines found"} description={search ? "Try a different search term." : "Adjust the filters, or create a machine record to organize diagnostics and maintenance history."} action={!search && canWrite ? <Button onClick={() => setShowForm(true)}>Add machine</Button> : undefined} /></Card>}
       </div>
     </ResponsiveContainer>
   );

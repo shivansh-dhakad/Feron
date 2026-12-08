@@ -13,6 +13,12 @@ const load = {
   reports: () => import("../pages/ReportsPage"),
   settings: () => import("../pages/SettingsPage"),
   cacheAnalytics: () => import("../pages/CacheAnalyticsPage"),
+  adminOverview: () => import("../pages/AdminOverviewPage"),
+  adminAssets: () => import("../pages/AdminAssetsPage"),
+  adminWorkOrders: () => import("../pages/AdminWorkOrdersPage"),
+  adminTeam: () => import("../pages/AdminTeamPage"),
+  adminPerformance: () => import("../pages/AdminPerformancePage"),
+  adminSystem: () => import("../pages/AdminSystemPage"),
   designSystem: () => import("../pages/DesignSystemPage"),
 };
 
@@ -26,6 +32,12 @@ export const MaintenanceHistoryPage = lazy(async () => ({ default: (await load.m
 export const ReportsPage = lazy(async () => ({ default: (await load.reports()).ReportsPage }));
 export const SettingsPage = lazy(async () => ({ default: (await load.settings()).SettingsPage }));
 export const CacheAnalyticsPage = lazy(async () => ({ default: (await load.cacheAnalytics()).CacheAnalyticsPage }));
+export const AdminOverviewPage = lazy(async () => ({ default: (await load.adminOverview()).AdminOverviewPage }));
+export const AdminAssetsPage = lazy(async () => ({ default: (await load.adminAssets()).AdminAssetsPage }));
+export const AdminWorkOrdersPage = lazy(async () => ({ default: (await load.adminWorkOrders()).AdminWorkOrdersPage }));
+export const AdminTeamPage = lazy(async () => ({ default: (await load.adminTeam()).AdminTeamPage }));
+export const AdminPerformancePage = lazy(async () => ({ default: (await load.adminPerformance()).AdminPerformancePage }));
+export const AdminSystemPage = lazy(async () => ({ default: (await load.adminSystem()).AdminSystemPage }));
 
 // Dev-only route: the DEV guard lets the bundler drop this module from production builds.
 export const DesignSystemPage = import.meta.env.DEV
@@ -42,12 +54,20 @@ const ROUTE_PRELOADS: Record<string, () => Promise<unknown>> = {
   "/reports": load.reports,
   "/settings": load.settings,
   "/analytics/cache": load.cacheAnalytics,
+  "/admin/assets": load.adminAssets,
+  "/admin/work-orders": load.adminWorkOrders,
+  "/admin/team": load.adminTeam,
+  "/admin/performance": load.adminPerformance,
+  "/admin/system": load.adminSystem,
+  "/admin": load.adminOverview,
   ...(import.meta.env.DEV ? { "/design-system": load.designSystem } : {}),
 };
 
 /** Warm the chunk for a route so navigation does not wait on the network. */
 export function preloadRoute(to: string) {
   const path = to.split(/[?#]/)[0] || "/";
-  const key = Object.keys(ROUTE_PRELOADS).find((route) => path === route || path.startsWith(`${route}/`));
+  const key = Object.keys(ROUTE_PRELOADS)
+    .sort((a, b) => b.length - a.length)
+    .find((route) => path === route || path.startsWith(`${route}/`));
   if (key) void ROUTE_PRELOADS[key]!();
 }

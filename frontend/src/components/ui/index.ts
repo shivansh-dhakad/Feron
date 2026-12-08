@@ -4,6 +4,7 @@ export * from "./Badge";
 export * from "./Button";
 export * from "./Card";
 export * from "./Field";
+export * from "./HoldButton";
 export * from "./LoadingIndicator";
 export * from "./Overlays";
 export * from "./PageHeader";

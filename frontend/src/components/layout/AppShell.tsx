@@ -2,20 +2,26 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
+  BarChart3,
   BookOpen,
+  Boxes,
   Building2,
   ChartNoAxesCombined,
   ChevronDown,
+  ClipboardList,
   Cog,
   FileText,
   Gauge,
   Home,
+  LayoutDashboard,
   LogOut,
   Menu,
   Palette,
   Search,
+  Server,
   ShieldCheck,
   UserRound,
+  Users,
   Wrench,
 } from "lucide-react";
 import { useAuth } from "../../auth/AuthProvider";
@@ -43,6 +49,12 @@ const APP_NAV: NavItem[] = [
 ];
 
 const MANAGEMENT_NAV: NavItem[] = [
+  { to: "/admin", label: "Command center", icon: LayoutDashboard, permission: "settings:view_audit" },
+  { to: "/admin/assets", label: "Asset register", icon: Boxes, permission: "settings:view_audit" },
+  { to: "/admin/work-orders", label: "Work orders", icon: ClipboardList, permission: "settings:view_audit" },
+  { to: "/admin/team", label: "Users and teams", icon: Users, permission: "settings:view_audit" },
+  { to: "/admin/performance", label: "Plant performance", icon: BarChart3, permission: "settings:view_audit" },
+  { to: "/admin/system", label: "System health", icon: Server, permission: "settings:view_audit" },
   { to: "/settings", label: "Settings", icon: ShieldCheck, permission: "settings:read" },
   { to: "/analytics/cache", label: "Cache analytics", icon: ChartNoAxesCombined, permission: "reports:read" },
   { to: "/organization", label: "Organization access", icon: Building2, permission: "settings:read" },
@@ -81,7 +93,7 @@ function Nav({ onNavigate, authenticated, label }: { onNavigate?: () => void; au
         <>
           <p className="nav__section-label">Manage</p>
           {management.map(({ to, label: text, icon: Icon }) => (
-            <NavLink key={to} to={to} className="nav__link" onClick={onNavigate}>
+            <NavLink key={to} to={to} end={to === "/admin"} className="nav__link" onClick={onNavigate}>
               <Icon size={18} aria-hidden="true" />
               <span>{text}</span>
             </NavLink>
