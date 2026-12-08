@@ -1,0 +1,102 @@
+openapi: 3.1.0
+info:
+  title: MaintIQ Core Backend API
+  version: 1.0.0
+  description: Organization-isolated MaintIQ application API. State-changing requests require the CSRF header and authenticated session cookie.
+servers:
+  - url: /api/v1
+paths:
+  /machines:
+    get: { summary: List machines, responses: { '200': { $ref: '#/components/responses/Success' }, '401': { $ref: '#/components/responses/Error' } } }
+    post: { summary: Create machine, requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MachineInput' } } } }, responses: { '201': { $ref: '#/components/responses/Success' } } }
+  /machines/{id}:
+    get: { summary: Get a machine, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { $ref: '#/components/responses/Success' } } }
+    patch: { summary: Update a machine, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { $ref: '#/components/responses/Success' } } }
+  /machines/{id}/archive:
+    post: { summary: Archive a machine, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { $ref: '#/components/responses/Success' } } }
+  /machines/{id}/history:
+    get: { summary: Get machine upload, diagnostic, case, and investigation history, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { $ref: '#/components/responses/Success' } } }
+  /sensor-uploads:
+    get: { summary: List sensor upload registrations, responses: { '200': { $ref: '#/components/responses/Success' } } }
+    post: { summary: Register sensor upload metadata, responses: { '201': { $ref: '#/components/responses/Success' } } }
+  /diagnostics:
+    get: { summary: List diagnostics, responses: { '200': { $ref: '#/components/responses/Success' } } }
+    post: { summary: Create queued diagnostic, responses: { '201': { $ref: '#/components/responses/Success' } } }
+  /documents:
+    get: { summary: List document versions, responses: { '200': { $ref: '#/components/responses/Success' } } }
+    post: { summary: Register document version, responses: { '201': { $ref: '#/components/responses/Success' } } }
+  /documents/{id}:
+    get: { summary: Get document metadata and chunks, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { $ref: '#/components/responses/Success' } } }
+    patch: { summary: Update document metadata, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { $ref: '#/components/responses/Success' } } }
+  /documents/{id}/ingestion:
+    patch: { summary: Update ingestion status, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { $ref: '#/components/responses/Success' } } }
+  /investigations:
+    get: { summary: List investigation history, responses: { '200': { $ref: '#/components/responses/Success' } } }
+    post: { summary: Create investigation, responses: { '201': { $ref: '#/components/responses/Success' } } }
+  /investigations/{id}:
+    get: { summary: Get investigation and evidence, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { $ref: '#/components/responses/Success' } } }
+  /investigations/{id}/status:
+    patch: { summary: Update investigation status, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { $ref: '#/components/responses/Success' } } }
+  /investigations/{id}/evidence:
+    get: { summary: List investigation evidence, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { $ref: '#/components/responses/Success' } } }
+  /investigations/{id}/feedback:
+    post: { summary: Save engineer feedback, parameters: [{ $ref: '#/components/parameters/Id' }], responses: { '200': { $ref: '#/components/responses/Success' } } }
+  /maintenance-cases:
+    get: { summary: List maintenance cases, responses: { '200': { $ref: '#/components/responses/Success' } } }
+    post: { summary: Create maintenance case, responses: { '201': { $ref: '#/components/responses/Success' } } }
+  /reports:
+    get: { summary: List reports, responses: { '200': { $ref: '#/components/responses/Success' } } }
+    post: { summary: Create report, responses: { '201': { $ref: '#/components/responses/Success' } } }
+  /audit-logs:
+    get: { summary: List organization audit logs, responses: { '200': { $ref: '#/components/responses/Success' } } }
+  /analytics/cache:
+    get:
+      summary: Read Redis cache hit, miss, latency, and eviction metrics
+      description: Requires reports:read. Metrics are actual Redis measurements scoped to the active organization.
+      parameters:
+        - { name: range, in: query, schema: { type: string, enum: [1h, 24h, 7d, 30d], default: 24h } }
+        - { name: category, in: query, schema: { type: string, enum: [embedding, dense_retrieval, hybrid_retrieval, llm_response, machine_metadata, dashboard_stats] } }
+      responses: { '200': { $ref: '#/components/responses/Success' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' } }
+  /analytics/cache/timeseries:
+    get:
+      summary: Read Redis cache activity in 15-minute buckets
+      description: Requires reports:read and uses the active organization scope.
+      parameters:
+        - { name: range, in: query, schema: { type: string, enum: [1h, 24h, 7d, 30d], default: 24h } }
+        - { name: category, in: query, schema: { type: string, enum: [embedding, dense_retrieval, hybrid_retrieval, llm_response, machine_metadata, dashboard_stats] } }
+      responses: { '200': { $ref: '#/components/responses/Success' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' } }
+  /analytics/performance:
+    get:
+      summary: Read Redis cache performance by category
+      description: Requires reports:read; failed cache operations are excluded from hit and miss rates.
+      parameters:
+        - { name: range, in: query, schema: { type: string, enum: [1h, 24h, 7d, 30d], default: 24h } }
+        - { name: category, in: query, schema: { type: string, enum: [embedding, dense_retrieval, hybrid_retrieval, llm_response, machine_metadata, dashboard_stats] } }
+      responses: { '200': { $ref: '#/components/responses/Success' }, '401': { $ref: '#/components/responses/Error' }, '403': { $ref: '#/components/responses/Error' } }
+components:
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+  schemas:
+    MachineInput:
+      type: object
+      required: [name, category]
+      properties:
+        name: { type: string, maxLength: 160 }
+        category: { type: string, enum: [ELECTRIC_MOTOR, ROLLING_BEARING, OTHER] }
+        criticality: { type: integer, minimum: 1, maximum: 5 }
+    Envelope:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success: { const: true }
+        data: {}
+        meta: { type: object, properties: { requestId: { type: string }, timestamp: { type: string, format: date-time } } }
+    ErrorEnvelope:
+      type: object
+      required: [success, error, meta]
+      properties:
+        success: { const: false }
+        error: { type: object, properties: { code: { type: string }, message: { type: string } } }
+  responses:
+    Success: { description: Successful envelope, content: { application/json: { schema: { $ref: '#/components/schemas/Envelope' } } } }
+    Error: { description: Error envelope, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorEnvelope' } } } }

@@ -1,6 +1,6 @@
 # Design system
 
-Tokens live in `apps/web/src/styles/tokens.css` and are the only place colors are defined. Components consume semantic tokens (`--color-primary`, `--color-link`, ...), never raw hex values.
+Tokens live in `frontend/src/styles/tokens.css` and are the only place colors are defined. Components consume semantic tokens (`--color-primary`, `--color-link`, ...), never raw hex values.
 
 ## Brand palette (official)
 
@@ -38,10 +38,14 @@ Barlow (body), Barlow Semi Condensed (headings, labels, buttons) and IBM Plex Mo
 
 Mobile-first. Breakpoints: 640, 768, 1024, 1280 px. At 1024 px and above the sidebar is fixed; below it navigation moves into a drawer. Spacing is a 4 px scale (`--space-1` to `--space-8`).
 
-## Components (`apps/web/src/components/ui`)
+## Components (`frontend/src/components/ui`)
 
 Button, Input, Select, Card, Modal, Drawer, Badge, Tooltip, Skeleton, EmptyState, ErrorState, LoadingIndicator, PageHeader, ResponsiveContainer. Modal and Drawer share `useDialog` (Escape, focus trap, focus restore, scroll lock). Status is always communicated with text in addition to color. A live reference is available in development builds at `/design-system`; it is excluded from production bundles.
 
-## Not yet applied
+## Landing page & industrial photography
 
-Industrial photography and charts (Recharts) are introduced with the landing page and analytics phases, when there are real images and real data to show.
+The public landing page (`/`) uses shared design tokens and UI primitives alongside local WebP photographs in `frontend/public/images/` (`electric-motor.webp`, `factory-environment.webp`, `industrial-machinery.webp`, `vibration-monitoring.webp`, `maintenance-engineer.webp`) with explicit dimensions and aspect ratios to reduce layout shift.
+
+## Analytics and accessibility scope
+
+Recharts is used for live organization-scoped workspace views. Component tests and the token contrast script do not replace browser/device testing, screen-reader validation, or a full WCAG audit. Those checks remain deployment/release work.

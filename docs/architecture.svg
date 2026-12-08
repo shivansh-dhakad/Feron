@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="600" viewBox="0 0 1240 600" role="img" aria-labelledby="title description">
+  <title id="title">MaintIQ service architecture</title>
+  <desc id="description">React web client sends authenticated API requests to the Express application API. The API uses PostgreSQL, Redis, and a private FastAPI intelligence service. The intelligence service uses Redis caches, organization-filtered Qdrant retrieval, and a configured language-model provider.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#1d5fa7"/>
+    </marker>
+    <marker id="arrow-muted" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#667281"/>
+    </marker>
+    <style>
+      .title{font:700 28px 'Barlow Semi Condensed',Arial,sans-serif;fill:#17212b}
+      .subtitle{font:14px 'IBM Plex Mono',Consolas,monospace;fill:#536170}
+      .node{fill:#fff;stroke:#9aa8b6;stroke-width:2}
+      .node-accent{fill:#edf3f9;stroke:#1d5fa7;stroke-width:2}
+      .node-data{fill:#f4f6f8;stroke:#7d8b99;stroke-width:2}
+      .heading{font:700 19px 'Barlow Semi Condensed',Arial,sans-serif;fill:#17212b}
+      .copy{font:14px Arial,sans-serif;fill:#3e4a57}
+      .small{font:12px 'IBM Plex Mono',Consolas,monospace;fill:#536170}
+      .edge{fill:none;stroke:#1d5fa7;stroke-width:2.5;marker-end:url(#arrow)}
+      .edge-muted{fill:none;stroke:#667281;stroke-width:2;marker-end:url(#arrow-muted)}
+    </style>
+  </defs>
+  <rect width="1240" height="600" rx="20" fill="#f4f6f8"/>
+  <text x="48" y="52" class="title">MaintIQ · service boundaries and data flow</text>
+  <text x="48" y="78" class="subtitle">Portfolio prototype · organization-scoped application services</text>
+
+  <rect x="48" y="170" width="235" height="150" rx="14" class="node"/>
+  <text x="72" y="211" class="heading">Web client</text>
+  <text x="72" y="241" class="copy">React · TypeScript · Vite</text>
+  <text x="72" y="268" class="copy">Router · Query · Recharts</text>
+  <text x="72" y="296" class="small">Session cookie + CSRF</text>
+
+  <rect x="350" y="170" width="235" height="150" rx="14" class="node-accent"/>
+  <text x="374" y="211" class="heading">Application API</text>
+  <text x="374" y="241" class="copy">Express · TypeScript</text>
+  <text x="374" y="268" class="copy">Zod · Prisma · RBAC</text>
+  <text x="374" y="296" class="small">Tenant-scoped records</text>
+
+  <rect x="650" y="170" width="260" height="150" rx="14" class="node-accent"/>
+  <text x="674" y="211" class="heading">Intelligence service</text>
+  <text x="674" y="241" class="copy">FastAPI · LightGBM</text>
+  <text x="674" y="268" class="copy">Hybrid RAG · LangGraph</text>
+  <text x="674" y="296" class="small">Private token-authenticated API</text>
+
+  <rect x="980" y="88" width="212" height="112" rx="14" class="node-data"/>
+  <text x="1004" y="128" class="heading">PostgreSQL</text>
+  <text x="1004" y="157" class="copy">Application records</text>
+  <text x="1004" y="180" class="small">Prisma</text>
+
+  <rect x="980" y="236" width="212" height="112" rx="14" class="node-data"/>
+  <text x="1004" y="276" class="heading">Redis / Valkey</text>
+  <text x="1004" y="305" class="copy">Sessions · cache · metrics</text>
+  <text x="1004" y="328" class="small">Observed activity only</text>
+
+  <rect x="980" y="384" width="212" height="112" rx="14" class="node-data"/>
+  <text x="1004" y="424" class="heading">Qdrant</text>
+  <text x="1004" y="453" class="copy">Document vectors</text>
+  <text x="1004" y="476" class="small">Organization filters</text>
+
+  <rect x="650" y="410" width="260" height="92" rx="14" class="node"/>
+  <text x="674" y="449" class="heading">Configured LLM provider</text>
+  <text x="674" y="478" class="copy">OpenAI · Gemini · Ollama</text>
+
+  <path d="M283 245H350" class="edge"/>
+  <text x="291" y="231" class="small">HTTPS /api</text>
+  <path d="M585 245H650" class="edge"/>
+  <text x="590" y="231" class="small">internal token</text>
+  <path d="M585 205H770V144H980" class="edge-muted"/>
+  <text x="794" y="135" class="small">Prisma</text>
+  <path d="M585 278H900V292H980" class="edge-muted"/>
+  <text x="797" y="316" class="small">session / analytics</text>
+  <path d="M910 225H945V292H980" class="edge-muted"/>
+  <text x="911" y="215" class="small">cache</text>
+  <path d="M910 270H948V440H980" class="edge"/>
+  <text x="913" y="364" class="small">dense retrieval</text>
+  <path d="M780 320V410" class="edge-muted"/>
+  <text x="793" y="373" class="small">structured request</text>
+
+  <text x="48" y="548" class="small">Shared TypeScript contracts at the API boundary · Pydantic validation in the intelligence service · No actuator command path</text>
+</svg>
