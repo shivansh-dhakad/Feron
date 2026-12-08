@@ -3,13 +3,61 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="MaintIQ industrial intelligence and predictive maintenance platform" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <title>MaintIQ</title>
+    <title>FERON — See Beyond the Machine.</title>
+    <meta
+      name="description"
+      content="FERON turns vibration traces, OEM manuals and maintenance history into citation-backed fault investigations for electric motors and rolling-element bearings."
+    />
+    <meta name="theme-color" content="#f4f6f8" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/favicon.png" />
+    <link rel="preload" as="image" href="/images/electric-motor.webp" fetchpriority="high" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="FERON" />
+    <meta property="og:title" content="FERON — See Beyond the Machine." />
+    <meta
+      property="og:description"
+      content="Citation-backed vibration fault investigations for electric motors and rolling-element bearings. Advisory only, engineer-approved."
+    />
+    <meta property="og:image" content="/images/og-image.jpg" />
+    <meta property="og:image:width" content="1392" />
+    <meta property="og:image:height" content="752" />
+    <meta
+      property="og:image:alt"
+      content="Industrial electric motor in a plant, framed by technical blueprint grid lines"
+    />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="FERON — See Beyond the Machine." />
+    <meta
+      name="twitter:description"
+      content="Citation-backed vibration fault investigations for electric motors and rolling-element bearings. Advisory only, engineer-approved."
+    />
+    <meta name="twitter:image" content="/images/og-image.jpg" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "FERON",
+        "slogan": "See Beyond the Machine.",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "description": "Industrial diagnostics platform that connects vibration machine-learning, hybrid retrieval over technical manuals, and historical maintenance records into citation-backed investigations for electric motors and rolling-element bearings.",
+        "featureList": [
+          "Vibration fault classification",
+          "Hybrid RAG with manual citations",
+          "Organization-scoped maintenance history",
+          "Structured, engineer-approved maintenance reports"
+        ]
+      }
+    </script>
+
     <script>
       // Apply the stored theme before first paint to avoid a flash. Light is the default.
       try {
-        var t = localStorage.getItem("maintiq-theme");
+        var t = localStorage.getItem("feron-theme");
         document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light");
       } catch (e) {}
     </script>

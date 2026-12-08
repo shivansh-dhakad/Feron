@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks: {
             react: ["react", "react-dom", "react-router-dom"],
-            data: ["@tanstack/react-query", "zod", "@maintiq/contracts"],
+            data: ["@tanstack/react-query", "zod", "@feron/contracts"],
           },
         },
       },
