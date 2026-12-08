@@ -38,6 +38,7 @@ export function ReportsPage() {
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [demoLoading, setDemoLoading] = useState(false);
   const selectedReport = reportsQuery.data?.find((report) => report.id === selectedId);
   const isPending = reportsQuery.isPending || machinesQuery.isPending || diagnosticsQuery.isPending || investigationsQuery.isPending || casesQuery.isPending;
   const hasError = reportsQuery.isError || machinesQuery.isError || diagnosticsQuery.isError || investigationsQuery.isError || casesQuery.isError;
@@ -51,6 +52,28 @@ export function ReportsPage() {
     investigations: investigationsQuery.data?.items ?? [],
     maintenanceCases: casesQuery.data ?? [],
   }), [activeOrganization?.organizationName, machinesQuery.data?.items, diagnosticsQuery.data, investigationsQuery.data?.items, casesQuery.data]);
+
+  async function generateDemoReports() {
+    setError(null);
+    setNotice(null);
+    setDemoLoading(true);
+    try {
+      const demos = [
+        { name: "Bearing vibration analysis · demo", reportType: "diagnostic_summary", payload: { machines: 30, healthy: 18, attention: 9, notAssessed: 3, avgConfidence: 0.87 } },
+        { name: "Maintenance cost overview · demo", reportType: "maintenance_summary", payload: { openCases: 12, resolved: 9, avgRepairHours: 4.2, downtimeHours: 56.5 } },
+        { name: "Knowledge coverage · demo", reportType: "knowledge_summary", payload: { documents: 7, chunks: 22, ready: 6, processing: 1 } },
+      ];
+      for (const demo of demos) {
+        await apiMutate("POST", "/reports", { schema: ReportResponseSchema, body: demo });
+      }
+      setNotice("Demo reports added.");
+      await queryClient.invalidateQueries({ queryKey: ["workspace", "reports"] });
+    } catch (reason) {
+      setError(reason instanceof ApiClientError ? reason.message : "Demo reports could not be added.");
+    } finally {
+      setDemoLoading(false);
+    }
+  }
 
   async function generateReport() {
     setError(null);
@@ -75,7 +98,7 @@ export function ReportsPage() {
 
   return (
     <ResponsiveContainer size="wide">
-      <PageHeader eyebrow="Operational reporting" title="Reports" description="Generate a point-in-time report from real organization records, review it, and export a JSON copy." actions={canCreate ? <Button leadingIcon={<Plus size={16} aria-hidden="true" />} loading={creating} disabled={isPending || hasError} onClick={() => void generateReport()}>Generate report</Button> : undefined} />
+      <PageHeader eyebrow="Operational reporting" title="Reports" description="Generate a point-in-time report from real organization records, review it, and export a JSON copy." actions={canCreate ? <div className="row"><Button leadingIcon={<Plus size={16} aria-hidden="true" />} loading={creating} disabled={isPending || hasError} onClick={() => void generateReport()}>Generate report</Button><Button variant="secondary" loading={demoLoading} onClick={() => void generateDemoReports()}>Add demo reports</Button></div> : undefined} />
       <div className="stack">
         {notice ? <p className="workspace-success" role="status">{notice}</p> : null}
         {error ? <p className="workspace-error" role="alert">{error}</p> : null}

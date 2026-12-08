@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, Cog, MapPin, Plus, Search, Wrench } from "lucide-react";
+import { Archive, Cog, MapPin, Plus, Search, Settings, Wrench } from "lucide-react";
 import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { z } from "zod";
@@ -7,8 +7,10 @@ import { useAuth } from "../auth/AuthProvider";
 import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingIndicator, PageHeader, ResponsiveContainer, Select } from "../components/ui";
 import { ApiClientError, apiMutate } from "../lib/api";
 import { CaseSchema, DiagnosticSchema, InvestigationSchema, MachineSchema, getData, listSchema } from "../lib/workspace";
+import { healthIndex, healthOf } from "../lib/admin";
 
 const MachineListSchema = listSchema(MachineSchema);
+const DiagnosticListSchema = z.array(DiagnosticSchema);
 const MachineHistorySchema = z.object({
   machineId: z.string(),
   uploads: z.array(z.object({ id: z.string(), fileName: z.string(), status: z.string(), createdAt: z.string() }).passthrough()),
@@ -80,6 +82,8 @@ export function MachinesPage() {
   const queryClient = useQueryClient();
   const canWrite = hasPermission("machines:write");
   const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [healthFilter, setHealthFilter] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyMachine);
   const [error, setError] = useState<string | null>(null);
@@ -89,9 +93,21 @@ export function MachinesPage() {
     queryKey: ["workspace", "machines", activeOrganization?.organizationId],
     queryFn: ({ signal }) => getData("/machines?page=1&pageSize=100", MachineListSchema, signal),
   });
-  const filtered = useMemo(() => query.data?.items.filter((machine) =>
-    `${machine.name} ${machine.externalId ?? ""} ${machine.location ?? ""}`.toLowerCase().includes(search.toLowerCase()),
-  ) ?? [], [query.data?.items, search]);
+  const diagnosticsQuery = useQuery({
+    queryKey: ["workspace", "diagnostics", activeOrganization?.organizationId],
+    queryFn: ({ signal }) => getData("/diagnostics", DiagnosticListSchema, signal),
+  });
+  const healthIdx = useMemo(() => healthIndex(diagnosticsQuery.data ?? []), [diagnosticsQuery.data]);
+  const filtered = useMemo(() => (query.data?.items ?? []).filter((machine) => {
+    const haystack = `${machine.name} ${machine.externalId ?? ""} ${machine.location ?? ""}`.toLowerCase();
+    if (search.trim() && !haystack.includes(search.trim().toLowerCase())) return false;
+    if (categoryFilter && machine.category !== categoryFilter) return false;
+    if (healthFilter) {
+      const h = healthOf(machine.id, healthIdx);
+      if (healthFilter !== h) return false;
+    }
+    return true;
+  }), [query.data?.items, search, categoryFilter, healthFilter, healthIdx]);
 
   async function createMachine(event: FormEvent) {
     event.preventDefault();
@@ -125,17 +141,21 @@ export function MachinesPage() {
             </form>
           </Card>
         ) : null}
-        <label className="workspace-search">
-          <Search size={17} aria-hidden="true" />
-          <span className="sr-only">Search machines</span>
-          <input className="control" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search machines, IDs, or locations" />
-        </label>
+        <div className="admin-toolbar">
+          <label className="workspace-search" style={{ flex: "1 1 18rem" }}>
+            <Search size={17} aria-hidden="true" />
+            <span className="sr-only">Search machines</span>
+            <input className="control" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search machines, IDs, or locations" />
+          </label>
+          <Select label="Type" value={categoryFilter} options={[{ value: "", label: "All types" }, { value: "ELECTRIC_MOTOR", label: "Electric motor" }, { value: "ROLLING_BEARING", label: "Rolling bearing" }, { value: "OTHER", label: "Other" }]} onChange={(event) => setCategoryFilter(event.target.value)} />
+          <Select label="Health" value={healthFilter} options={[{ value: "", label: "All" }, { value: "healthy", label: "Healthy" }, { value: "attention", label: "Attention" }, { value: "not_assessed", label: "Not assessed" }]} onChange={(event) => setHealthFilter(event.target.value)} />
+        </div>
         {query.isPending ? <LoadingIndicator label="Loading organization machines" /> : query.isError ? <Card><ErrorState title="Machines could not be loaded" description="The machine list is unavailable. Retry the request." action={<Button variant="secondary" onClick={() => void query.refetch()}>Retry</Button>} /></Card> : filtered.length ? (
           <div className="workspace-card-grid">
             {filtered.map((machine) => (
               <Card key={machine.id} as="article" className="workspace-machine-card">
                 <div className="workspace-card-heading">
-                  <span className="workspace-icon-box"><Cog size={20} aria-hidden="true" /></span>
+                  <span className="workspace-icon-box">{machine.category === "ELECTRIC_MOTOR" ? <Cog size={20} aria-hidden="true" /> : machine.category === "ROLLING_BEARING" ? <Settings size={20} aria-hidden="true" /> : <Wrench size={20} aria-hidden="true" />}</span>
                   <div><h2>{machine.name}</h2><p>{machine.category.replaceAll("_", " ").toLowerCase()}</p></div>
                   <Badge tone={machine.archivedAt ? "neutral" : "success"}>{machine.archivedAt ? "Archived" : "Active"}</Badge>
                 </div>

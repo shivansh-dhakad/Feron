@@ -142,6 +142,19 @@ export function InvestigationsPage() {
                   <Select label="Machine" placeholder="Select a machine" value={machineId} options={machineOptions} onChange={(event) => setMachineId(event.target.value)} />
                   <label className="field"><span className="field__label">Maintenance question</span><textarea className="control workspace-textarea" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Describe the symptom, operating context, and what you need to understand…" rows={5} minLength={3} maxLength={4000} required /></label>
                   <p className="workspace-muted">The investigation includes available diagnostic, maintenance, and machine history. Retrieved documents are treated as untrusted evidence, not instructions.</p>
+                  <div className="stack">
+                    <p className="workspace-subtitle">Demo questions</p>
+                    <div className="row" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
+                      {[
+                        "What is the likely root cause of the recent vibration fault and what should be inspected first?",
+                        "Which maintenance actions have been effective for similar bearing faults?",
+                        "Is there evidence of lubrication degradation in the latest diagnostics?",
+                        "What information is missing to confirm the suspected motor winding fault?",
+                      ].map((q) => (
+                        <Button key={q} size="sm" variant="ghost" onClick={() => setQuestion(q)}>{q.length > 48 ? q.slice(0, 48) + "…" : q}</Button>
+                      ))}
+                    </div>
+                  </div>
                   <Button type="submit" loading={running} disabled={!machineId || question.trim().length < 3} leadingIcon={<BrainCircuit size={16} aria-hidden="true" />}>{running ? "Retrieving evidence and analyzing…" : "Run investigation"}</Button>
                   {running ? <div className="workspace-progress" role="status"><span className="workspace-progress__track"><span /></span><span>Reviewing available organization evidence. This may take a minute.</span></div> : null}
                 </>}

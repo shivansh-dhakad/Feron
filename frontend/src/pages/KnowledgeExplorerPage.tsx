@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, FileSearch, FileUp, Search } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { z } from "zod";
 import { useAuth } from "../auth/AuthProvider";
-import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingIndicator, PageHeader, ResponsiveContainer } from "../components/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingIndicator, PageHeader, ResponsiveContainer, Select } from "../components/ui";
 import { ApiClientError, apiMutate } from "../lib/api";
 import { DocumentSchema, getData, uploadData } from "../lib/workspace";
 
@@ -52,6 +52,10 @@ export function KnowledgeExplorerPage() {
   const [documentType, setDocumentType] = useState("Technical manual");
   const [file, setFile] = useState<File | null>(null);
   const [searchText, setSearchText] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [machineSearch, setMachineSearch] = useState("");
+  const [reviewId, setReviewId] = useState<string | null>(null);
+  const [holdTimer, setHoldTimer] = useState<number | null>(null);
   const [results, setResults] = useState<z.infer<typeof SearchResultSchema> | null>(null);
   const [inspectedChunks, setInspectedChunks] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -130,6 +134,39 @@ export function KnowledgeExplorerPage() {
     }
   }
 
+  const deleteDocument = async (id: string) => {
+    if (!window.confirm("Delete this document and its indexed chunks?")) return;
+    setError(null);
+    try {
+      await apiMutate("DELETE", `/documents/${id}`, { schema: z.object({ success: z.literal(true) }).passthrough() });
+      setNotice("Document deleted.");
+      if (reviewId === id) setReviewId(null);
+      await queryClient.invalidateQueries({ queryKey: ["workspace", "documents"] });
+    } catch (reason) {
+      setError(reason instanceof ApiClientError ? reason.message : "Document could not be deleted.");
+    }
+  };
+
+  const startHold = (id: string) => {
+    const timer = window.setTimeout(() => {
+      void deleteDocument(id);
+    }, 700);
+    setHoldTimer(timer);
+  };
+  const cancelHold = () => {
+    if (holdTimer) window.clearTimeout(holdTimer);
+    setHoldTimer(null);
+  };
+
+  const filteredDocs = useMemo(() => {
+    return (query.data?.items ?? []).filter((doc) => {
+      if (typeFilter && doc.documentType !== typeFilter) return false;
+      const haystack = `${doc.title} ${doc.documentType}`.toLowerCase();
+      if (machineSearch.trim() && !haystack.includes(machineSearch.trim().toLowerCase())) return false;
+      return true;
+    });
+  }, [query.data?.items, typeFilter, machineSearch]);
+
   const openDocument = async (id: string) => {
     setError(null);
     const document = query.data?.items.find((item) => item.id === id);
@@ -177,10 +214,32 @@ export function KnowledgeExplorerPage() {
               <p className="workspace-footnote">{results.trustBoundary}</p>
             </div> : null}
           </Card>
-          <Card title="Document revisions" headerAction={<BookOpen size={18} aria-hidden="true" />}>
-            {query.isPending ? <LoadingIndicator label="Loading organization documents" /> : query.isError ? <ErrorState title="Documents unavailable" description="Try again to load the document library." action={<Button variant="secondary" onClick={() => void query.refetch()}>Retry</Button>} /> : query.data?.items.length ? (
-              <div className="workspace-select-list">{query.data.items.map((doc) => <article className="workspace-document-card" key={doc.id}><div className="workspace-card-heading"><BookOpen size={17} aria-hidden="true" /><strong>{doc.title}</strong><Badge tone={doc.ingestionStatus === "READY" ? "success" : doc.ingestionStatus === "FAILED" ? "danger" : "warning"}>{doc.ingestionStatus}</Badge></div><div className="workspace-document-meta"><span>{doc.documentType}</span><span>Revision {doc.version}</span><span>{doc.createdAt ? new Date(doc.createdAt).toLocaleDateString() : "Date unavailable"}</span></div><Button size="sm" variant="ghost" onClick={() => void openDocument(doc.id)}>Inspect indexed chunks</Button></article>)}</div>
+          <Card title="Document library" headerAction={<BookOpen size={18} aria-hidden="true" />}>
+            <div className="admin-toolbar" style={{ marginBottom: "0.75rem" }}>
+              <Input label="Search" placeholder="Search machine / document" value={machineSearch} onChange={(e) => setMachineSearch(e.target.value)} />
+              <Select label="Type" value={typeFilter} options={[{ value: "", label: "All types" }, ...[...new Set((query.data?.items ?? []).map((d) => d.documentType))].map((t) => ({ value: t, label: t }))]} onChange={(e: ChangeEvent<HTMLSelectElement>) => setTypeFilter(e.target.value)} />
+            </div>
+            {query.isPending ? <LoadingIndicator label="Loading organization documents" /> : query.isError ? <ErrorState title="Documents unavailable" description="Try again to load the document library." action={<Button variant="secondary" onClick={() => void query.refetch()}>Retry</Button>} /> : filteredDocs.length ? (
+              <div className="workspace-select-list">{filteredDocs.map((doc) => (
+                <article
+                  className="workspace-document-card"
+                  key={doc.id}
+                  onPointerDown={() => startHold(doc.id)}
+                  onPointerUp={cancelHold}
+                  onPointerLeave={cancelHold}
+                >
+                  <div className="workspace-card-heading"><BookOpen size={17} aria-hidden="true" /><strong>{doc.title}</strong><Badge tone={doc.ingestionStatus === "READY" ? "success" : doc.ingestionStatus === "FAILED" ? "danger" : "warning"}>{doc.ingestionStatus}</Badge></div>
+                  <div className="workspace-document-meta"><span>{doc.documentType}</span><span>Revision {doc.version}</span><span>{doc.createdAt ? new Date(doc.createdAt).toLocaleDateString() : "Date unavailable"}</span></div>
+                  <div className="row" style={{ gap: "0.5rem", flexWrap: "wrap" }}>
+                    <Button size="sm" variant="ghost" onClick={() => void openDocument(doc.id)}>Inspect chunks</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setReviewId(reviewId === doc.id ? null : doc.id)}>{reviewId === doc.id ? "Hide" : "Review"}</Button>
+                    <Button size="sm" variant="danger" onClick={() => void deleteDocument(doc.id)}>Delete (hold)</Button>
+                  </div>
+                  {reviewId === doc.id && inspectedChunks ? <div className="workspace-report-preview"><pre>{inspectedChunks}</pre></div> : null}
+                </article>
+              ))}</div>
             ) : <EmptyState title="No documents indexed" description="Upload technical manuals, service instructions, and operating procedures to make them searchable." />}
+            <p className="workspace-muted" style={{ marginTop: "0.5rem" }}>Hold a document card to delete it. Documents can be machine-specific via title/type.</p>
           </Card>
         </div>
         {inspectedChunks ? <Card title="Indexed chunk inspection"><div className="workspace-report-preview"><pre>{inspectedChunks}</pre></div><Button size="sm" variant="ghost" onClick={() => setInspectedChunks(null)}>Close inspection</Button></Card> : null}

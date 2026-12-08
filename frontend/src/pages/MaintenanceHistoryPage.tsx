@@ -16,10 +16,12 @@ export function MaintenanceHistoryPage() {
   const { activeOrganization, hasPermission } = useAuth();
   const queryClient = useQueryClient();
   const canWrite = hasPermission("machines:write");
+  const isAdmin = activeOrganization?.role === "ADMIN";
   const casesQuery = useQuery({ queryKey: ["workspace", "cases", activeOrganization?.organizationId], queryFn: ({ signal }) => getData("/maintenance-cases", CaseListSchema, signal) });
   const machinesQuery = useQuery({ queryKey: ["workspace", "machines", activeOrganization?.organizationId], queryFn: ({ signal }) => getData("/machines?page=1&pageSize=100", MachineListSchema, signal) });
   const diagnosticsQuery = useQuery({ queryKey: ["workspace", "diagnostics", activeOrganization?.organizationId], queryFn: ({ signal }) => getData("/diagnostics", DiagnosticListSchema, signal) });
   const [machineId, setMachineId] = useState("");
+  const [statusTab, setStatusTab] = useState<"ALL" | "NEW" | "OPEN" | "RESOLVED">("ALL");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [resolution, setResolution] = useState("");
@@ -33,6 +35,20 @@ export function MaintenanceHistoryPage() {
     category: machineById.get(maintenanceCase.machineId)?.category ?? "Unknown",
     diagnosis: maintenanceCase.diagnosticId ? diagnosticById.get(maintenanceCase.diagnosticId)?.faultClass : null,
   })) ?? [], [casesQuery.data, machineById, diagnosticById]);
+
+  const tabCases = useMemo(() => {
+    const now = Date.now();
+    return categoryCases.filter(({ maintenanceCase }) => {
+      if (statusTab === "ALL") return true;
+      if (statusTab === "OPEN") return maintenanceCase.status === "OPEN";
+      if (statusTab === "RESOLVED") return maintenanceCase.status === "RESOLVED" || maintenanceCase.status === "CLOSED";
+      if (statusTab === "NEW") {
+        const created = new Date(maintenanceCase.createdAt ?? maintenanceCase.occurredAt ?? "").getTime();
+        return Number.isFinite(created) && now - created < 7 * 24 * 60 * 60 * 1000;
+      }
+      return true;
+    });
+  }, [categoryCases, statusTab]);
 
   async function createCase(event: FormEvent) {
     event.preventDefault();
@@ -69,7 +85,8 @@ export function MaintenanceHistoryPage() {
       <div className="stack">
         {notice ? <p className="workspace-success" role="status">{notice}</p> : null}
         {error ? <p className="workspace-error" role="alert">{error}</p> : null}
-        {canWrite ? <Card title="Record an incident" headerAction={<Plus size={18} aria-hidden="true" />}>
+        {isAdmin ? <Card title="Incident recording"><p className="workspace-muted">Incidents are recorded automatically from diagnostics and monitoring. Administrators review and resolve them here.</p></Card> : null}
+        {canWrite && !isAdmin ? <Card title="Record an incident" headerAction={<Plus size={18} aria-hidden="true" />}>
           <form className="stack" onSubmit={(event) => void createCase(event)}>
             <div className="workspace-form-grid">
               <Select label="Machine" placeholder="Select a machine" value={machineId} options={machinesQuery.data?.items.map((machine) => ({ value: machine.id, label: machine.name })) ?? []} onChange={(event) => setMachineId(event.target.value)} />
@@ -81,9 +98,14 @@ export function MaintenanceHistoryPage() {
           </form>
         </Card> : null}
         <Card title="Incident records" headerAction={<ClipboardList size={18} aria-hidden="true" />}>
-          {isPending ? <LoadingIndicator label="Loading maintenance history" /> : hasError ? <ErrorState title="Maintenance history unavailable" description="Case, machine, or diagnostic history could not be loaded." action={<Button variant="secondary" onClick={() => void Promise.all([casesQuery.refetch(), machinesQuery.refetch(), diagnosticsQuery.refetch()])}>Retry</Button>} /> : categoryCases.length ? (
+          <div className="row" style={{ marginBottom: "0.75rem", gap: "0.5rem", flexWrap: "wrap" }}>
+            {(["ALL", "NEW", "OPEN", "RESOLVED"] as const).map((tab) => (
+              <Button key={tab} size="sm" variant={statusTab === tab ? "primary" : "ghost"} onClick={() => setStatusTab(tab)}>{tab === "ALL" ? "All" : tab.charAt(0) + tab.slice(1).toLowerCase()}</Button>
+            ))}
+          </div>
+          {isPending ? <LoadingIndicator label="Loading maintenance history" /> : hasError ? <ErrorState title="Maintenance history unavailable" description="Case, machine, or diagnostic history could not be loaded." action={<Button variant="secondary" onClick={() => void Promise.all([casesQuery.refetch(), machinesQuery.refetch(), diagnosticsQuery.refetch()])}>Retry</Button>} /> : tabCases.length ? (
             <div className="workspace-card-grid">
-              {categoryCases.map(({ maintenanceCase, category, diagnosis }) => <article className="workspace-case-card" key={maintenanceCase.id}>
+              {tabCases.map(({ maintenanceCase, category, diagnosis }) => <article className="workspace-case-card" key={maintenanceCase.id}>
                 <div className="workspace-card-heading"><Wrench size={17} aria-hidden="true" /><strong>{maintenanceCase.title}</strong><Badge tone={maintenanceCase.status === "RESOLVED" || maintenanceCase.status === "CLOSED" ? "success" : "warning"}>{maintenanceCase.status}</Badge></div>
                 <dl className="workspace-details workspace-details--compact">
                   <div><dt>Machine</dt><dd>{machineById.get(maintenanceCase.machineId)?.name ?? "Unknown machine"}</dd></div>

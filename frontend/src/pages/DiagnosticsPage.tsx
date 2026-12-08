@@ -17,6 +17,7 @@ import { useAuth } from "../auth/AuthProvider";
 import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingIndicator, PageHeader, ResponsiveContainer, Select } from "../components/ui";
 import { ApiClientError, apiMutate } from "../lib/api";
 import { DiagnosticSchema, MachineSchema, getData } from "../lib/workspace";
+import { healthIndex, healthOf } from "../lib/admin";
 
 const MachineListSchema = z.object({ items: z.array(MachineSchema) });
 const DiagnosticListSchema = z.array(DiagnosticSchema);
@@ -67,6 +68,7 @@ export function DiagnosticsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
+  const [demoRunning, setDemoRunning] = useState(false);
   const [prediction, setPrediction] = useState<ReturnType<typeof resultFrom>>(null);
 
   const machineOptions = useMemo(() => machinesQuery.data?.items.map((machine) => ({ value: machine.id, label: `${machine.name} · ${machine.category.replaceAll("_", " ").toLowerCase()}` })) ?? [], [machinesQuery.data?.items]);
@@ -131,9 +133,36 @@ export function DiagnosticsPage() {
     }
   }
 
+  async function runDemoDiagnostic() {
+    const machine = machinesQuery.data?.items?.[0];
+    if (!machine) {
+      setError("No machines available for demo diagnostic.");
+      return;
+    }
+    setDemoRunning(true);
+    setError(null);
+    try {
+      const signal = Array.from({ length: 2048 }, (_, i) => Math.sin((2 * Math.PI * 50 * i) / 2048) + (Math.random() - 0.5) * 0.1);
+      const response = await apiMutate("POST", "/diagnostics/predict", {
+        schema: DiagnosticResponseSchema,
+        body: { machineId: machine.id, signal, samplingFrequencyHz: 2048, metadata: { rpm: 1500, load_pct: 60, power_kw: 75, age_years: 5, temperature_c: 45, machine_type: machine.category, bearing_model: machine.model ?? "6205", sensor_mount: "DE" } },
+        timeoutMs: 30_000,
+      });
+      setPrediction(resultFrom(response.data.result));
+      setNotice("Demo diagnostic completed and saved.");
+      await queryClient.invalidateQueries({ queryKey: ["workspace", "diagnostics"] });
+    } catch (reason) {
+      setError(reason instanceof ApiClientError ? reason.message : "Demo diagnostic could not be completed.");
+    } finally {
+      setDemoRunning(false);
+    }
+  }
+
+  const healthIdx = useMemo(() => healthIndex(diagnosticsQuery.data ?? []), [diagnosticsQuery.data]);
+
   return (
     <ResponsiveContainer size="wide">
-      <PageHeader eyebrow="Condition monitoring" title="Diagnostics" description="Validate a vibration signal, run the organization’s configured model, and review the persisted prediction." />
+      <PageHeader eyebrow="Condition monitoring" title="Diagnostics" description="Validate a vibration signal, run the organization’s configured model, and review the persisted prediction." actions={canRun ? <Button leadingIcon={<Activity size={16} aria-hidden="true" />} loading={demoRunning} onClick={() => void runDemoDiagnostic()}>Run demo diagnostic</Button> : undefined} />
       <div className="stack">
         {notice ? <p className="workspace-success" role="status">{notice}</p> : null}
         {error ? <p className="workspace-error" role="alert">{error}</p> : null}
@@ -195,6 +224,30 @@ export function DiagnosticsPage() {
             ) : <EmptyState title="No prediction in this session" description="Validated inputs and model results will appear here after a diagnostic run." />}
           </Card>
         </div>
+        <Card title="Machine health report" headerAction={<ShieldCheck size={18} aria-hidden="true" />}>
+          {machinesQuery.isPending ? <LoadingIndicator label="Loading machines" /> : (
+            <div className="workspace-table-desktop">
+              <table className="schema-table">
+                <thead><tr><th>Machine</th><th>Category</th><th>Health</th><th>Year running (installed)</th><th>Condition</th></tr></thead>
+                <tbody>
+                  {(machinesQuery.data?.items ?? []).map((m) => {
+                    const h = healthOf(m.id, healthIdx);
+                    const installed = (m.metadata as any)?.installedAt;
+                    return (
+                      <tr key={m.id}>
+                        <td><strong>{m.name}</strong></td>
+                        <td>{m.category.replaceAll("_", " ").toLowerCase()}</td>
+                        <td><Badge tone={h === "healthy" ? "success" : h === "attention" ? "warning" : "neutral"}>{h === "not_assessed" ? "Not assessed" : h === "healthy" ? "Healthy" : "Attention"}</Badge></td>
+                        <td>{installed ? new Date(installed).getFullYear() : "—"}</td>
+                        <td>{h === "attention" ? "Needs inspection" : h === "healthy" ? "Operating normally" : "No data"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
         <Card title="Recent diagnostic history" headerAction={<Button size="sm" variant="ghost" leadingIcon={<RefreshCw size={14} aria-hidden="true" />} onClick={() => void diagnosticsQuery.refetch()}>Refresh</Button>}>
           {diagnosticsQuery.isPending ? <LoadingIndicator label="Loading diagnostic history" /> : diagnosticsQuery.isError ? <ErrorState title="Diagnostic history unavailable" description="Try again to load recent runs." action={<Button variant="secondary" onClick={() => void diagnosticsQuery.refetch()}>Retry</Button>} /> : diagnosticsQuery.data?.length ? (
             <div className="workspace-card-grid workspace-card-grid--compact">
