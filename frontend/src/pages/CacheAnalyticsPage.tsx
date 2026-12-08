@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Activity, Gauge, RefreshCw, TrendingDown, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
-import { Button, Card, ErrorState, LoadingIndicator, PageHeader, ResponsiveContainer } from "../components/ui";
+import { Button, Card, ErrorState, LoadingIndicator, PageHeader, ResponsiveContainer, Select } from "../components/ui";
 import { apiGet } from "../lib/api";
 
 const CacheMetricSchema = z.object({
@@ -127,12 +127,14 @@ export function CacheAnalyticsPage() {
         description="Redis cache activity measured for your active organization."
         actions={
           <>
-            <label className="field cache-analytics__range">
-              <span className="field__label">Time range</span>
-              <select className="control" value={range} onChange={(event) => setRange(event.target.value as Range)}>
-                {Object.entries(RANGE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </label>
+            <div className="cache-analytics__range">
+              <Select
+                label="Time range"
+                value={range}
+                options={Object.entries(RANGE_LABELS).map(([value, label]) => ({ value, label }))}
+                onChange={(event) => setRange(event.target.value as Range)}
+              />
+            </div>
             <Button
               variant="secondary"
               leadingIcon={<RefreshCw size={16} aria-hidden="true" />}

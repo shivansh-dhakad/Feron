@@ -25,7 +25,7 @@ import {
 import { ApiClientError, apiGet, apiMutate } from "../lib/api";
 
 const ROLES: readonly Role[] = RoleSchema.options;
-
+const ROLE_OPTIONS = ROLES.map((r) => ({ value: r, label: r }));
 export function OrganizationAccessPage() {
   const { activeOrganization, hasPermission } = useAuth();
   const queryClient = useQueryClient();
@@ -203,7 +203,12 @@ export function OrganizationAccessPage() {
               {membersQuery.data.members.map((member) => <article className="workspace-mobile-card" key={member.membershipId}>
                 <div className="workspace-card-heading"><strong>{member.fullName}</strong><Badge tone={member.emailVerified ? "success" : "warning"}>{member.emailVerified ? "Verified" : "Pending"}</Badge></div>
                 <span className="workspace-muted">{member.email}</span>
-                {canManageMembers ? <label className="field"><span className="field__label">Role</span><select aria-label={`Role for ${member.email}`} className="control" value={member.role} onChange={(event) => void handleRoleChange(member.membershipId, event.target.value as Role)}>{ROLES.map((item) => <option key={item} value={item}>{item}</option>)}</select></label> : <Badge tone="neutral">{member.role}</Badge>}
+                {canManageMembers ? <Select
+                      label="Role"
+                      value={member.role}
+                      options={ROLE_OPTIONS}
+                      onChange={(event) => void handleRoleChange(member.membershipId, event.target.value as Role)}
+                    /> : <Badge tone="neutral">{member.role}</Badge>}
               </article>)}
             </div>
             </>

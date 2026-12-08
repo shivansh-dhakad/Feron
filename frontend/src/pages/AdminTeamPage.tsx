@@ -169,17 +169,14 @@ export function AdminTeamPage() {
                         </td>
                         <td>
                           {canManage ? (
-                            <select
-                              aria-label={`Role for ${row.email}`}
-                              className="control"
-                              style={{ minHeight: "2rem", width: "auto" }}
-                              value={row.role}
-                              onChange={(event) => void changeRole(row.membershipId, event.target.value as Role)}
-                            >
-                              {ROLES.map((item) => (
-                                <option key={item} value={item}>{item}</option>
-                              ))}
-                            </select>
+                            <Select
+                                compact
+                                hideLabel
+                                label={`Role for ${row.email}`}
+                                value={row.role}
+                                options={ROLES.map((item) => ({ value: item, label: item }))}
+                                onChange={(event) => void changeRole(row.membershipId, event.target.value as Role)}
+                              />
                           ) : (
                             <Badge tone="neutral">{row.role}</Badge>
                           )}

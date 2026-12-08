@@ -146,7 +146,7 @@ describe("Authentication and RBAC frontend", () => {
       expect(screen.getByRole("heading", { name: /user profile & active sessions/i })).toBeInTheDocument();
     });
 
-    expect(screen.getByRole("option", { name: /north plant/i })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: /active organization/i })).toHaveTextContent(/north plant/i);
     expect(localStorage.length).toBe(0);
   });
 
