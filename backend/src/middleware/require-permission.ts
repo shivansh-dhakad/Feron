@@ -1,4 +1,4 @@
-import { hasPermission, type Permission } from "@maintiq/contracts";
+import { hasPermission, type Permission } from "@feron/contracts";
 import type { RequestHandler } from "express";
 import { AppError } from "../lib/errors.js";
 import type { AuthRepository } from "../modules/auth/auth.repository.js";

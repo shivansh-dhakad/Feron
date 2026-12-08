@@ -1,4 +1,4 @@
-import { PasswordSchema } from "@maintiq/contracts";
+import { PasswordSchema } from "@feron/contracts";
 import argon2 from "argon2";
 import { AppError } from "../../lib/errors.js";
 
@@ -14,7 +14,7 @@ let dummyHashPromise: Promise<string> | undefined;
 
 function getDummyHash(): Promise<string> {
   if (!dummyHashPromise) {
-    dummyHashPromise = argon2.hash("MaintIQ-Dummy-Timing-Guard-9!xQ", ARGON2_OPTIONS);
+    dummyHashPromise = argon2.hash("FERON-Dummy-Timing-Guard-9!xQ", ARGON2_OPTIONS);
   }
   return dummyHashPromise;
 }

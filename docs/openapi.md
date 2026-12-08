@@ -1,4 +1,4 @@
-# MaintIQ API v1 service contract
+# FERON API v1 service contract
 
 All endpoints are rooted at `/api/v1`, use the standard response envelope, and return an `x-request-id` response header. Protected endpoints require the HTTP-only session cookie and use the CSRF token returned by `GET /auth/csrf` for state-changing requests. The machine-readable [OpenAPI 3.1 specification](openapi.yaml) is maintained alongside this guide.
 

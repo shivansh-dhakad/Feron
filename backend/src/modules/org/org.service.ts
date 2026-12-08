@@ -6,7 +6,7 @@ import {
   type OrgMemberListData,
   type OrgSettingsData,
   type Role,
-} from "@maintiq/contracts";
+} from "@feron/contracts";
 import { AppError } from "../../lib/errors.js";
 import type { AuthRepository, OrgMemberRecord } from "../auth/auth.repository.js";
 import type { RequestContext } from "../auth/auth.service.js";

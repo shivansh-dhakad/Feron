@@ -1,5 +1,5 @@
 import type { Redis } from "ioredis";
-import type { Role } from "@maintiq/contracts";
+import type { Role } from "@feron/contracts";
 
 export interface CachedSessionRecord {
   sessionId: string;

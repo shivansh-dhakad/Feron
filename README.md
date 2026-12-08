@@ -1,16 +1,18 @@
-# MaintIQ
+# FERON
 
-MaintIQ is a portfolio-stage industrial maintenance application for organizing rotating-equipment records, running vibration-based fault predictions, retrieving technical references, and supporting engineer-reviewed investigations.
+**See Beyond the Machine.**
+
+FERON is a portfolio-stage industrial maintenance application for organizing rotating-equipment records, running vibration-based fault predictions, retrieving technical references, and supporting engineer-reviewed investigations.
 
 > **Project status:** software prototype. No production deployment, industrial customer, or independently validated model/retrieval performance is claimed. See [the evaluation report](docs/phase10-evaluation-report.md) for what has and has not been measured.
 
 ## Project overview
 
-Maintenance teams often need to correlate vibration signals, operating context, manuals, and prior repair notes during an equipment issue. MaintIQ brings these records into one organization-scoped workflow and keeps model outputs advisory: a prediction is not a confirmed fault, and an engineer remains responsible for consequential decisions.
+Maintenance teams often need to correlate vibration signals, operating context, manuals, and prior repair notes during an equipment issue. FERON brings these records into one organization-scoped workflow and keeps model outputs advisory: a prediction is not a confirmed fault, and an engineer remains responsible for consequential decisions.
 
 ## Problem statement
 
-Rotating-equipment troubleshooting is slowed by fragmented records and manual handoffs. General-purpose language models are not a substitute for signal analysis, source traceability, or plant-specific review. MaintIQ is designed to combine deterministic vibration features, document retrieval, historical case context, and structured review without autonomous machine control.
+Rotating-equipment troubleshooting is slowed by fragmented records and manual handoffs. General-purpose language models are not a substitute for signal analysis, source traceability, or plant-specific review. FERON is designed to combine deterministic vibration features, document retrieval, historical case context, and structured review without autonomous machine control.
 
 ## Key features
 
@@ -23,7 +25,7 @@ Rotating-equipment troubleshooting is slowed by fragmented records and manual ha
 
 ## Architecture diagram
 
-![MaintIQ service architecture](docs/architecture.svg)
+![FERON service architecture](docs/architecture.svg)
 
 The [architecture notes](docs/architecture.md) describe service boundaries and request/data flows in more detail.
 
@@ -43,7 +45,7 @@ The [architecture notes](docs/architecture.md) describe service boundaries and r
 2. The API validates the request and persists the diagnostic record; the intelligence service applies the Factory Doctor feature contract and returns class scores.
 3. An engineer can create an investigation that gathers accessible diagnostic, machine, case, and retrieved-document evidence.
 4. Dense and lexical retrieval return source passages with document/revision/page/chunk citations. The investigation workflow validates structured output and may abstain when evidence is insufficient.
-5. A qualified user reviews the investigation and decides what action, if any, is appropriate. MaintIQ does not operate physical equipment.
+5. A qualified user reviews the investigation and decides what action, if any, is appropriate. FERON does not operate physical equipment.
 
 ## RAG pipeline
 
@@ -97,11 +99,11 @@ The packaged model also emitted a scikit-learn version warning during regression
 
 Screenshots are captured from the local application UI. The public pages do not contain production/customer metrics. The authenticated workspace requires configured backend services and is not represented with invented data.
 
-![MaintIQ landing page](docs/screenshots/landing-page.png)
+![FERON landing page](docs/screenshots/landing-page.png)
 
-![MaintIQ setup guide](docs/screenshots/get-started.png)
+![FERON setup guide](docs/screenshots/get-started.png)
 
-![MaintIQ sign-in page](docs/screenshots/sign-in.png)
+![FERON sign-in page](docs/screenshots/sign-in.png)
 
 ## Local setup
 
@@ -131,11 +133,11 @@ Screenshots are captured from the local application UI. The public pages do not 
    Set-Location ..
    ```
 
-4. On Windows, run `start-maintiq-demo.bat` to seed the local role accounts and start the application. It generates a temporary password, prints the login details, and opens the frontend. The database must already be migrated and reachable. For manual seeding, set a unique strong `DEMO_SEED_PASSWORD` in the server-only `.env` and run `npm run db:seed:demo`.
+4. On Windows, run `start-feron-demo.bat` to seed the local role accounts and start the application. It generates a temporary password, prints the login details, and opens the frontend. The database must already be migrated and reachable. For manual seeding, set a unique strong `DEMO_SEED_PASSWORD` in the server-only `.env` and run `npm run db:seed:demo`.
 
 ### Run
 
-On Windows, run `start-maintiq.bat` after setup to open the web, API, and intelligence services in separate terminals. Use `start-maintiq-demo.bat` to seed local demo roles first and launch the same services. The demo launcher generates a temporary password for the run and displays it with the seeded login emails. Both launchers check that port 5173 is free and do not install dependencies or start PostgreSQL, Redis, Qdrant, or Ollama.
+On Windows, run `start-feron.bat` after setup to open the web, API, and intelligence services in separate terminals. Use `start-feron-demo.bat` to seed local demo roles first and launch the same services. The demo launcher generates a temporary password for the run and displays it with the seeded login emails. Both launchers check that port 5173 is free and do not install dependencies or start PostgreSQL, Redis, Qdrant, or Ollama.
 
 Or start three terminals. In the intelligence terminal, activate the ML environment before launching its service:
 

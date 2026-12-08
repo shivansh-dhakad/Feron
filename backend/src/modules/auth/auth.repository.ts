@@ -1,5 +1,5 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
-import type { Role } from "@maintiq/contracts";
+import type { Role } from "@feron/contracts";
 
 export type TokenKind = "EMAIL_VERIFICATION" | "PASSWORD_RESET";
 

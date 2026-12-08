@@ -117,7 +117,7 @@ function createCache(): { cache: RedisCacheService; redis: FakeRedis } {
 
 function metricKey(organizationId: string, category: string): string {
   const hash = createHash("sha256").update(organizationId).digest("hex");
-  return `maintiq:cache:metrics:${hash}:${category}`;
+  return `feron:cache:metrics:${hash}:${category}`;
 }
 
 describe("RedisCacheService", () => {

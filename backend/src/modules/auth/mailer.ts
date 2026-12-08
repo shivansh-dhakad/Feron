@@ -46,10 +46,10 @@ export class MemoryMailer implements Mailer {
   readonly sent: EmailMessage[] = [];
 
   async sendVerificationEmail(to: string, _fullName: string, verifyUrl: string, token: string): Promise<void> {
-    this.sent.push({ to, subject: "Verify your MaintIQ email", actionUrl: verifyUrl, token, kind: "verification" });
+    this.sent.push({ to, subject: "Verify your FERON email", actionUrl: verifyUrl, token, kind: "verification" });
   }
 
   async sendPasswordResetEmail(to: string, _fullName: string, resetUrl: string, token: string): Promise<void> {
-    this.sent.push({ to, subject: "Reset your MaintIQ password", actionUrl: resetUrl, token, kind: "password_reset" });
+    this.sent.push({ to, subject: "Reset your FERON password", actionUrl: resetUrl, token, kind: "password_reset" });
   }
 }

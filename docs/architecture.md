@@ -1,8 +1,8 @@
-# MaintIQ system architecture
+# FERON system architecture
 
 This note describes the implemented portfolio prototype, not a verified production deployment.
 
-![MaintIQ service architecture](architecture.svg)
+![FERON service architecture](architecture.svg)
 
 ## Service boundaries
 

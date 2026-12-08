@@ -7,7 +7,7 @@ import {
   SwitchOrganizationRequestSchema,
   UpdateProfileRequestSchema,
   VerifyEmailRequestSchema,
-} from "@maintiq/contracts";
+} from "@feron/contracts";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { AppError } from "../../lib/errors.js";

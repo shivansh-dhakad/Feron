@@ -59,7 +59,7 @@ export class RedisCacheService {
     keyParts: unknown,
   ): string {
     return [
-      "maintiq:cache",
+      "feron:cache",
       category,
       this.organizationHash(organizationId),
       digest(authorizationScope),
@@ -68,11 +68,11 @@ export class RedisCacheService {
   }
 
   private indexKey(category: CacheCategory, organizationId: string): string {
-    return `maintiq:cache:index:${this.organizationHash(organizationId)}:${category}`;
+    return `feron:cache:index:${this.organizationHash(organizationId)}:${category}`;
   }
 
   private generationKey(category: CacheCategory, organizationId: string): string {
-    return `maintiq:cache:generation:${this.organizationHash(organizationId)}:${category}`;
+    return `feron:cache:generation:${this.organizationHash(organizationId)}:${category}`;
   }
 
   private async record(
@@ -92,8 +92,8 @@ export class RedisCacheService {
     }
     if (avoidedProviderCall) fields["avoided_provider_calls"] = 1;
     const keys = [
-      `maintiq:cache:metrics:${orgHash}:${category}`,
-      `maintiq:cache:timeseries:${orgHash}:${category}:${bucket}`,
+      `feron:cache:metrics:${orgHash}:${category}`,
+      `feron:cache:timeseries:${orgHash}:${category}:${bucket}`,
     ];
     const pipeline = this.redis.pipeline();
     for (const key of keys) {

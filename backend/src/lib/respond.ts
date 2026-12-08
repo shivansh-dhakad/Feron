@@ -1,5 +1,5 @@
 import type { Response } from "express";
-import type { ApiError, ApiSuccess, ErrorCode } from "@maintiq/contracts";
+import type { ApiError, ApiSuccess, ErrorCode } from "@feron/contracts";
 
 function meta(res: Response) {
   return {

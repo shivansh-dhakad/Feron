@@ -1,5 +1,5 @@
 {
-  "name": "@maintiq/api",
+  "name": "@feron/api",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -16,7 +16,7 @@
     "postinstall": "node ./scripts/prisma-with-env.cjs generate --schema ../database/prisma/schema.prisma || echo 'prisma generate skipped (run npm run db:generate)'"
   },
   "dependencies": {
-    "@maintiq/contracts": "*",
+    "@feron/contracts": "*",
     "@prisma/adapter-pg": "^6.19.3",
     "@prisma/client": "^6.1.0",
     "@types/cookie-parser": "^1.4.10",

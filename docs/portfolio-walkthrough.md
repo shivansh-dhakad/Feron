@@ -18,6 +18,6 @@ No example prediction, retrieval score, citation, or maintenance action is suppl
 
 ## Short public-site video
 
-The [20-second MaintIQ UI montage](portfolio-demo.mp4) uses screenshots from the local landing, setup, and sign-in pages, followed by an explicit benchmark-status card. It is a captioned still-image montage, not a live screen recording or authenticated investigation. No production metrics, customer data, or diagnostic results are shown.
+The [20-second FERON UI montage](portfolio-demo.mp4) uses screenshots from the local landing, setup, and sign-in pages, followed by an explicit benchmark-status card. It is a captioned still-image montage, not a live screen recording or authenticated investigation. No production metrics, customer data, or diagnostic results are shown.
 
 For a future authenticated demo, record the investigation workflow in an isolated environment, verify all on-screen data is authorized, include the model-version caveat, and keep the result explicitly marked as a test if it uses synthetic data.

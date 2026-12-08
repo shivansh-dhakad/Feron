@@ -1,4 +1,4 @@
-# MaintIQ evaluation framework (Phase 10)
+# FERON evaluation framework (Phase 10)
 
 The evaluation commands consume reviewed, versioned data and persist JSON result files. They do
 not synthesize industrial questions, labels, or performance scores. An absent input, unavailable
@@ -72,7 +72,7 @@ $env:RAGAS_EMBEDDING_MODEL = "<approved embedding model>"
 
 `--run-ragas` sends prompts, answers, retrieved contexts, and references to that evaluator. Obtain
 data-owner approval first; do not use production-confidential documents with an unapproved external
-provider. The optional evaluator configuration is deliberately separate from MaintIQ runtime
+provider. The optional evaluator configuration is deliberately separate from FERON runtime
 credentials and is never printed by the tool.
 
 ### ML holdout and leakage controls
@@ -135,7 +135,7 @@ Set-Location ml_service
 .\.venv\Scripts\python.exe -m pytest
 Set-Location ..
 npm test
-npm run check:contrast --workspace=@maintiq/web
+npm run check:contrast --workspace=@feron/web
 ```
 
 The existing UI suite is component-level (Vitest/jsdom); it does not establish real-device mobile

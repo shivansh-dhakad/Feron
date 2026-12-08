@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
-  title: MaintIQ Core Backend API
+  title: FERON Core Backend API
   version: 1.0.0
-  description: Organization-isolated MaintIQ application API. State-changing requests require the CSRF header and authenticated session cookie.
+  description: Organization-isolated FERON application API. State-changing requests require the CSRF header and authenticated session cookie.
 servers:
   - url: /api/v1
 paths:

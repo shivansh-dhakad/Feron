@@ -132,7 +132,7 @@ async function readCategory(
     const end = Math.min(nowBucket, start + 199);
     const pipeline = redis.pipeline();
     for (let bucket = start; bucket <= end; bucket += 1) {
-      pipeline.hgetall(`maintiq:cache:timeseries:${orgHash}:${category}:${bucket}`);
+      pipeline.hgetall(`feron:cache:timeseries:${orgHash}:${category}:${bucket}`);
     }
     const results = await pipeline.exec();
     if (!results) throw new Error("Redis returned no cache analytics results");
@@ -229,7 +229,7 @@ export function analyticsRoutes(
             const pipeline = redis.pipeline();
             for (let bucket = start; bucket <= end; bucket += 1) {
               for (const category of categories) {
-                pipeline.hgetall(`maintiq:cache:timeseries:${orgHash}:${category}:${bucket}`);
+                pipeline.hgetall(`feron:cache:timeseries:${orgHash}:${category}:${bucket}`);
               }
             }
             const rows = await pipeline.exec();

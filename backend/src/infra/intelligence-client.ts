@@ -1,4 +1,4 @@
-import { LivenessResponseSchema, type LivenessData } from "@maintiq/contracts";
+import { LivenessResponseSchema, type LivenessData } from "@feron/contracts";
 import { z } from "zod";
 import { httpGet } from "../lib/http.js";
 import { AppError } from "../lib/errors.js";
@@ -83,7 +83,7 @@ export class IntelligenceClient {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "x-maintiq-internal-token": this.internalToken,
+          "x-feron-internal-token": this.internalToken,
         },
         body: JSON.stringify(payload),
         signal: controller.signal,
@@ -179,7 +179,7 @@ export class IntelligenceClient {
     try {
       const response = await fetch(`${this.baseUrl}${path}`, {
         method: "POST",
-        headers: { ...headers, "x-maintiq-internal-token": this.internalToken },
+        headers: { ...headers, "x-feron-internal-token": this.internalToken },
         body,
         signal: controller.signal,
       });

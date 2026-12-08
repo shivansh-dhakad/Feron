@@ -1,4 +1,4 @@
-import { AddOrgMemberRequestSchema, UpdateMemberRoleRequestSchema } from "@maintiq/contracts";
+import { AddOrgMemberRequestSchema, UpdateMemberRoleRequestSchema } from "@feron/contracts";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { AppError } from "../../lib/errors.js";

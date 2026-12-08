@@ -1,7 +1,7 @@
 import type { CookieOptions, Response } from "express";
 
-export const SESSION_COOKIE_NAME = "maintiq_session";
-export const CSRF_COOKIE_NAME = "maintiq_csrf";
+export const SESSION_COOKIE_NAME = "feron_session";
+export const CSRF_COOKIE_NAME = "feron_csrf";
 
 export interface CookieConfig {
   secure: boolean;

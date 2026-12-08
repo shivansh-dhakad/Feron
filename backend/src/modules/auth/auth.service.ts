@@ -12,7 +12,7 @@ import {
   type UpdateProfileRequest,
   type UserProfile,
   type VerifyEmailRequest,
-} from "@maintiq/contracts";
+} from "@feron/contracts";
 import { randomBytes } from "node:crypto";
 import { AppError } from "../../lib/errors.js";
 import type {

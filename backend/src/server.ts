@@ -48,7 +48,7 @@ const app = createApp({
   core: { prisma, redis, intelligence },
 });
 const server = app.listen(env.API_PORT, env.API_HOST, () => {
-  logger.info({ host: env.API_HOST, port: env.API_PORT }, "MaintIQ API listening");
+  logger.info({ host: env.API_HOST, port: env.API_PORT }, "FERON API listening");
 });
 
 let shuttingDown = false;

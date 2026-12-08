@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1240" height="600" viewBox="0 0 1240 600" role="img" aria-labelledby="title description">
-  <title id="title">MaintIQ service architecture</title>
+  <title id="title">FERON service architecture</title>
   <desc id="description">React web client sends authenticated API requests to the Express application API. The API uses PostgreSQL, Redis, and a private FastAPI intelligence service. The intelligence service uses Redis caches, organization-filtered Qdrant retrieval, and a configured language-model provider.</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
@@ -22,7 +22,7 @@
     </style>
   </defs>
   <rect width="1240" height="600" rx="20" fill="#f4f6f8"/>
-  <text x="48" y="52" class="title">MaintIQ · service boundaries and data flow</text>
+  <text x="48" y="52" class="title">FERON · service boundaries and data flow</text>
   <text x="48" y="78" class="subtitle">Portfolio prototype · organization-scoped application services</text>
 
   <rect x="48" y="170" width="235" height="150" rx="14" class="node"/>

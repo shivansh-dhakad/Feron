@@ -1,4 +1,4 @@
-import type { Role } from "@maintiq/contracts";
+import type { Role } from "@feron/contracts";
 import { randomUUID } from "node:crypto";
 import type {
   AuditLogInput,

@@ -98,7 +98,7 @@ export function createApp({ env, logger, probes, auth, core }: AppDeps): Express
 
   const health = new HealthController(
     new HealthService({
-      serviceName: "maintiq-api",
+      serviceName: "feron-api",
       version: API_VERSION,
       probes,
       probeTimeoutMs: env.HEALTH_PROBE_TIMEOUT_MS,

@@ -17,8 +17,8 @@ async function seedDemoAccounts(): Promise<void> {
   try {
     const organization = await prisma.organization.upsert({
       where: { slug: DEMO_ORGANIZATION_SLUG },
-      create: { name: "MaintIQ Demo Organization", slug: DEMO_ORGANIZATION_SLUG },
-      update: { name: "MaintIQ Demo Organization" },
+      create: { name: "FERON Demo Organization", slug: DEMO_ORGANIZATION_SLUG },
+      update: { name: "FERON Demo Organization" },
     });
     const passwordHash = await hashPassword(demoPassword);
 

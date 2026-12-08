@@ -1,4 +1,4 @@
-import type { DependencyCheck } from "@maintiq/contracts";
+import type { DependencyCheck } from "@feron/contracts";
 
 export interface DependencyProbe {
   name: string;

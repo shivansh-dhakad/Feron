@@ -1,6 +1,6 @@
 # Resume-ready project description
 
-**MaintIQ — Industrial Maintenance Intelligence (portfolio project)**  
+**FERON — Industrial Maintenance Intelligence (portfolio project)**  
 Built a multi-tenant predictive-maintenance application with a React/TypeScript workspace, secure Express/Prisma API, and FastAPI intelligence service. Integrated vibration-based LightGBM inference, revision-aware dense/BM25 manual retrieval, evidence-validated investigations, Redis cache analytics, and leakage-aware evaluation tooling. Implemented organization-scoped authorization, CSRF/session controls, and human-review boundaries. Benchmark scores are explicitly unreported pending reviewed industrial datasets and model provenance.
 
 **Suggested concise resume bullet**

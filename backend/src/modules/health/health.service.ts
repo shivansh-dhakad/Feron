@@ -1,4 +1,4 @@
-import type { LivenessData, ReadinessData } from "@maintiq/contracts";
+import type { LivenessData, ReadinessData } from "@feron/contracts";
 import { runProbe, type DependencyProbe } from "./probes.js";
 
 export interface HealthServiceOptions {

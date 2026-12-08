@@ -1,21 +1,21 @@
 {
-  "name": "maintiq",
+  "name": "feron",
   "private": true,
   "version": "0.1.0",
-  "description": "MaintIQ - industrial intelligence and predictive maintenance platform",
+  "description": "FERON - industrial intelligence and predictive maintenance platform",
   "engines": { "node": ">=20.11" },
   "workspaces": ["frontend", "backend", "shared"],
   "scripts": {
-    "build": "npm run build -w @maintiq/contracts && npm run build -w @maintiq/api && npm run build -w @maintiq/web",
-    "typecheck": "npm run build -w @maintiq/contracts && npm run typecheck -w @maintiq/api && npm run typecheck -w @maintiq/web",
-    "test": "npm run test -w @maintiq/contracts --if-present && npm run test -w @maintiq/api && npm run test -w @maintiq/web",
-    "dev:api": "npm run dev -w @maintiq/api",
-    "dev:web": "npm run dev -w @maintiq/web",
+    "build": "npm run build -w @feron/contracts && npm run build -w @feron/api && npm run build -w @feron/web",
+    "typecheck": "npm run build -w @feron/contracts && npm run typecheck -w @feron/api && npm run typecheck -w @feron/web",
+    "test": "npm run test -w @feron/contracts --if-present && npm run test -w @feron/api && npm run test -w @feron/web",
+    "dev:api": "npm run dev -w @feron/api",
+    "dev:web": "npm run dev -w @feron/web",
     "dev:intelligence": "cd ml_service && python -m uvicorn app.main:app --reload --port 8000",
-    "db:generate": "npm run generate -w @maintiq/api",
-    "db:migrate": "npm run migrate:dev -w @maintiq/api",
-    "db:deploy": "npm run migrate:deploy -w @maintiq/api",
-    "db:seed:demo": "npm run seed:demo -w @maintiq/api",
+    "db:generate": "npm run generate -w @feron/api",
+    "db:migrate": "npm run migrate:dev -w @feron/api",
+    "db:deploy": "npm run migrate:deploy -w @feron/api",
+    "db:seed:demo": "npm run seed:demo -w @feron/api",
     "verify:infra": "node infrastructure/verify-stack.mjs"
   }
 }

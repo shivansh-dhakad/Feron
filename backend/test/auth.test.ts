@@ -4,7 +4,7 @@ import {
   MessageResponseSchema,
   RegisterResponseSchema,
   SessionListResponseSchema,
-} from "@maintiq/contracts";
+} from "@feron/contracts";
 import { randomUUID } from "node:crypto";
 import pino from "pino";
 import request from "supertest";
@@ -62,20 +62,20 @@ function makeTestHarness(opts?: {
   };
 }
 
-function seedDemoAdmin(repo: InMemoryAuthRepository, organizationSlug = "maintiq-demo-organization"): void {
+function seedDemoAdmin(repo: InMemoryAuthRepository, organizationSlug = "feron-demo-organization"): void {
   const now = new Date();
   const organizationId = randomUUID();
   const userId = randomUUID();
   const organization = {
     id: organizationId,
-    name: "MaintIQ Demo Organization",
+    name: "FERON Demo Organization",
     slug: organizationSlug,
     createdAt: now,
     updatedAt: now,
   };
   const user = {
     id: userId,
-    email: "admin@maintiq.test",
+    email: "admin@feron.test",
     fullName: "Demo Administrator",
     passwordHash: "not-used-by-demo-login",
     emailVerifiedAt: now,
@@ -156,10 +156,10 @@ describe("Authentication and session lifecycle", () => {
 
     expect(login.status).toBe(200);
     const parsed = AuthResponseSchema.parse(login.body);
-    expect(parsed.data.user.email).toBe("admin@maintiq.test");
+    expect(parsed.data.user.email).toBe("admin@feron.test");
     expect(parsed.data.activeOrganization.role).toBe("ADMIN");
     expect(login.headers["set-cookie"]).toEqual(
-      expect.arrayContaining([expect.stringContaining("maintiq_session=")]),
+      expect.arrayContaining([expect.stringContaining("feron_session=")]),
     );
     expect(repo.auditLogs.some((entry) => entry.action === "auth.demo_login" && entry.outcome === "success")).toBe(true);
   });
@@ -285,7 +285,7 @@ describe("Authentication and session lifecycle", () => {
     expect(parsed.data.activeOrganization.role).toBe("ADMIN");
 
     const setCookies = loginRes.headers["set-cookie"] as unknown as string[];
-    const sessionCookie = setCookies.find((c) => c.startsWith("maintiq_session="));
+    const sessionCookie = setCookies.find((c) => c.startsWith("feron_session="));
     expect(sessionCookie).toBeDefined();
     expect(sessionCookie).toContain("HttpOnly");
     expect(sessionCookie).toContain("SameSite=Lax");

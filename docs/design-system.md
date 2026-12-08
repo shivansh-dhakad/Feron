@@ -28,7 +28,7 @@ Replace these values in `tokens.css` if the brand team specifies others, then ru
 
 ## Verification
 
-`npm run check:contrast -w @maintiq/web` reads `tokens.css` and checks 20 foreground/background pairs per theme (4.5:1 for text, 3:1 for focus rings, input borders and primary fills). It must pass before token changes are merged.
+`npm run check:contrast -w @feron/web` reads `tokens.css` and checks 20 foreground/background pairs per theme (4.5:1 for text, 3:1 for focus rings, input borders and primary fills). It must pass before token changes are merged.
 
 ## Typography
 

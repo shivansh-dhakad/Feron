@@ -1,4 +1,4 @@
-import type { ErrorCode } from "@maintiq/contracts";
+import type { ErrorCode } from "@feron/contracts";
 
 const STATUS_BY_CODE: Record<ErrorCode, number> = {
   VALIDATION_ERROR: 400,

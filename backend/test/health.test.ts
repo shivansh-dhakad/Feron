@@ -1,4 +1,4 @@
-import { ReadinessResponseSchema, LivenessResponseSchema, ApiErrorSchema } from "@maintiq/contracts";
+import { ReadinessResponseSchema, LivenessResponseSchema, ApiErrorSchema } from "@feron/contracts";
 import pino from "pino";
 import request from "supertest";
 import { describe, expect, it } from "vitest";

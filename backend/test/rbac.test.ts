@@ -5,7 +5,7 @@ import {
   OrgMemberListResponseSchema,
   type Permission,
   type Role,
-} from "@maintiq/contracts";
+} from "@feron/contracts";
 import pino from "pino";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
