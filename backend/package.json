@@ -1,0 +1,48 @@
+{
+  "name": "@maintiq/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "generate": "node ./scripts/prisma-with-env.cjs generate --schema ../database/prisma/schema.prisma",
+    "migrate:dev": "node ./scripts/prisma-with-env.cjs migrate dev --schema ../database/prisma/schema.prisma",
+    "migrate:deploy": "node ./scripts/prisma-with-env.cjs migrate deploy --schema ../database/prisma/schema.prisma",
+    "seed:demo": "tsx scripts/seed-demo-accounts.ts",
+    "postinstall": "node ./scripts/prisma-with-env.cjs generate --schema ../database/prisma/schema.prisma || echo 'prisma generate skipped (run npm run db:generate)'"
+  },
+  "dependencies": {
+    "@maintiq/contracts": "*",
+    "@prisma/adapter-pg": "^6.19.3",
+    "@prisma/client": "^6.1.0",
+    "@types/cookie-parser": "^1.4.10",
+    "argon2": "^0.45.2",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "helmet": "^8.0.0",
+    "ioredis": "^5.4.1",
+    "pg": "^8.23.1",
+    "pino": "^9.5.0",
+    "pino-http": "^10.3.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.9.0",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^6.0.2",
+    "pino-pretty": "^11.3.0",
+    "prisma": "^6.1.0",
+    "supertest": "^7.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
+  }
+}
