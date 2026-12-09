@@ -42,9 +42,15 @@ class RagService:
             self._encoder = SentenceTransformer(self.settings.rag_embedding_model)
             self._reranker = CrossEncoder(self.settings.rag_reranker_model)
             self._qdrant = QdrantClient(url=self.settings.qdrant_url, api_key=self.settings.qdrant_api_key)
-            from qdrant_client.models import Distance, VectorParams
-            if not self._qdrant.collection_exists(self.settings.rag_collection_name):
-                self._qdrant.create_collection(self.settings.rag_collection_name, vectors_config=VectorParams(size=self.settings.rag_embedding_dimensions, distance=Distance.COSINE))
+            from qdrant_client.models import Distance, PayloadSchemaType, VectorParams
+            collection = self.settings.rag_collection_name
+            if not self._qdrant.collection_exists(collection):
+                self._qdrant.create_collection(collection, vectors_config=VectorParams(size=self.settings.rag_embedding_dimensions, distance=Distance.COSINE))
+            # Filtering on an unindexed payload field is rejected by strict Qdrant deployments.
+            schema = self._qdrant.get_collection(collection).payload_schema or {}
+            for field in ("organization_id", "document_id"):
+                if field not in schema:
+                    self._qdrant.create_payload_index(collection, field_name=field, field_schema=PayloadSchemaType.KEYWORD)
         return self._encoder, self._reranker, self._qdrant
 
     def ingest(self, content: bytes, filename: str, content_type: str, organization_id: str, title: str | None, revision: str, metadata: dict[str, Any]) -> Status:
@@ -164,8 +170,9 @@ class RagService:
                     query=vector,
                     query_filter=Filter(must=must),
                     limit=20,
+                    with_payload=True,
                 ).points
-                return [{"id": str(hit.id), "score": float(hit.score)} for hit in points]
+                return [{"id": str(hit.id), "score": float(hit.score), "payload": hit.payload or {}} for hit in points]
 
             dense = self.cache.get_or_compute(
                 "dense_retrieval",
@@ -182,10 +189,31 @@ class RagService:
                 dense_search,
             )
             corpus = [chunk for chunks in self.chunks.values() for chunk in chunks if chunk.organization_id == organization_id and all(str(chunk.metadata.get(k)) == v for k, v in filters.items())]
+            lookup: dict[str, Chunk] = {chunk.id: chunk for chunk in corpus}
+            # Documents indexed before this process started are only present in Qdrant, so their payload text is reused here.
+            for hit in dense:
+                payload = hit.get("payload") or {}
+                chunk_id = str(hit["id"])
+                if not payload.get("text") or chunk_id in lookup:
+                    continue
+                if any(str(payload.get(key)) != value for key, value in filters.items()):
+                    continue
+                lookup[chunk_id] = Chunk(
+                    chunk_id,
+                    str(payload.get("document_id", "")),
+                    str(payload.get("organization_id", organization_id)),
+                    str(payload.get("title", "")),
+                    str(payload.get("revision", "")),
+                    str(payload["text"]),
+                    payload.get("page"),
+                    payload.get("section"),
+                    {key: value for key, value in payload.items() if key not in {"text", "document_id", "organization_id", "title", "revision", "page", "section"}},
+                )
+            corpus = list(lookup.values())
             from rank_bm25 import BM25Okapi
             bm25 = BM25Okapi([re.findall(r"\w+", chunk.text.lower()) for chunk in corpus]) if corpus else None
             sparse = sorted(enumerate(bm25.get_scores(re.findall(r"\w+", query.lower()))), key=lambda pair: pair[1], reverse=True)[:20] if bm25 else []
-            ranks: dict[str, float] = {}; lookup = {chunk.id: chunk for chunk in corpus}
+            ranks: dict[str, float] = {}
             for rank, hit in enumerate(dense, 1):
                 chunk_id = str(hit["id"])
                 ranks[chunk_id] = ranks.get(chunk_id, 0) + 1 / (60 + rank)
