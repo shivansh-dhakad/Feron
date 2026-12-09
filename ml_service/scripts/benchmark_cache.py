@@ -10,7 +10,7 @@ from app.evaluation.datasets import load_retrieval_dataset
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Compare cached and uncached MaintIQ retrieval.")
+    parser = argparse.ArgumentParser(description="Compare cached and uncached FERON retrieval.")
     parser.add_argument("--passages", type=Path, required=True)
     parser.add_argument("--queries", type=Path, required=True)
     parser.add_argument("--repetitions", type=int, default=2)

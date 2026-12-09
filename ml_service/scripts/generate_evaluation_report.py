@@ -30,7 +30,7 @@ def _read_result(path: Path) -> dict[str, Any] | None:
 
 def render_report(results_dir: Path = RESULTS) -> str:
     lines = [
-        "# MaintIQ Phase 10 Evaluation Report",
+        "# FERON Phase 10 Evaluation Report",
         "",
         f"Generated: {datetime.now(UTC).isoformat()}",
         "",

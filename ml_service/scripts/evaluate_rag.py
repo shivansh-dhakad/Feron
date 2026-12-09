@@ -8,7 +8,7 @@ from app.evaluation.rag import evaluate_rag, load_rag_cases
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Evaluate reviewed MaintIQ RAG responses.")
+    parser = argparse.ArgumentParser(description="Evaluate reviewed FERON RAG responses.")
     parser.add_argument("--cases", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(

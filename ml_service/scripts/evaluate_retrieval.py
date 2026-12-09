@@ -10,7 +10,7 @@ from app.evaluation.retrieval import evaluate_retrieval
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Evaluate MaintIQ retrieval strategies.")
+    parser = argparse.ArgumentParser(description="Evaluate FERON retrieval strategies.")
     parser.add_argument("--passages", type=Path, required=True)
     parser.add_argument("--queries", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)

@@ -1,0 +1,38 @@
+Metadata-Version: 2.4
+Name: feron-intelligence
+Version: 0.1.0
+Summary: FERON intelligence service: ML diagnosis, hybrid RAG and investigation workflows
+Requires-Python: >=3.11
+Requires-Dist: fastapi<1,>=0.115
+Requires-Dist: uvicorn[standard]<1,>=0.32
+Requires-Dist: pydantic<3,>=2.9
+Requires-Dist: pydantic-settings<3,>=2.6
+Requires-Dist: httpx<1,>=0.27
+Requires-Dist: langgraph<1,>=0.2
+Requires-Dist: redis<6,>=5.2
+Requires-Dist: structlog>=24.4
+Requires-Dist: numpy<3,>=1.26
+Requires-Dist: pandas<3,>=2.2
+Requires-Dist: scipy<2,>=1.13
+Requires-Dist: scikit-learn<2,>=1.5
+Requires-Dist: joblib<2,>=1.4
+Requires-Dist: lightgbm<5,>=4.5
+Requires-Dist: pypdf<6,>=5
+Requires-Dist: python-docx<2,>=1.1
+Requires-Dist: beautifulsoup4<5,>=4.12
+Requires-Dist: python-multipart<1,>=0.0.9
+Provides-Extra: ml
+Requires-Dist: torch>=2.4; extra == "ml"
+Requires-Dist: sentence-transformers>=3.2; extra == "ml"
+Requires-Dist: qdrant-client>=1.12; extra == "ml"
+Requires-Dist: rank-bm25>=0.2.2; extra == "ml"
+Provides-Extra: evaluation
+Requires-Dist: sentence-transformers>=3.2; extra == "evaluation"
+Requires-Dist: qdrant-client>=1.12; extra == "evaluation"
+Requires-Dist: rank-bm25>=0.2.2; extra == "evaluation"
+Requires-Dist: ragas==0.2.15; extra == "evaluation"
+Requires-Dist: langchain-openai<1,>=0.2; extra == "evaluation"
+Provides-Extra: dev
+Requires-Dist: pytest>=8.3; extra == "dev"
+Requires-Dist: ruff>=0.7; extra == "dev"
+Requires-Dist: mypy>=1.13; extra == "dev"

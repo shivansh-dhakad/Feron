@@ -381,7 +381,7 @@ def test_authenticated_internal_api_checks_token_and_returns_structured_result()
             assert not engine.called
             accepted = client.post(
                 "/api/v1/investigations/run",
-                headers={"x-maintiq-internal-token": "test-only-internal-token-long-enough"},
+                headers={"x-feron-internal-token": "test-only-internal-token-long-enough"},
                 json=payload,
             )
             assert accepted.status_code == 200
@@ -435,7 +435,7 @@ def test_investigation_api_returns_service_unavailable_on_provider_failure() -> 
         with TestClient(app) as client:
             response = client.post(
                 "/api/v1/investigations/run",
-                headers={"x-maintiq-internal-token": "test-only-internal-token-long-enough"},
+                headers={"x-feron-internal-token": "test-only-internal-token-long-enough"},
                 json=payload,
             )
         assert response.status_code == 503
