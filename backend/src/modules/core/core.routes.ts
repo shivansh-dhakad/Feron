@@ -11,6 +11,7 @@ import type { AuthRepository } from "../auth/auth.repository.js";
 import type { Redis } from "ioredis";
 import { RedisCacheService } from "../../infra/cache.js";
 import { analyticsRoutes } from "../analytics/analytics.routes.js";
+import { reliabilityRoutes } from "../analytics/reliability.routes.js";
 
 const Id = z.string().uuid();
 const Page = z.object({ page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(25), sort: z.enum(["createdAt", "updatedAt", "name", "title"]).default("createdAt"), order: z.enum(["asc", "desc"]).default("desc") });
@@ -55,6 +56,13 @@ const CaseInput = z.object({
   status: z.enum(["OPEN", "RESOLVED", "CLOSED"]).optional(),
   occurredAt: z.coerce.date().optional().nullable(),
 });
+const CasePatch = z.object({
+  diagnosticId: Id.optional().nullable(),
+  title: z.string().trim().min(1).max(240).optional(),
+  description: z.string().trim().max(20_000).optional().nullable(),
+  resolution: z.string().trim().max(20_000).optional().nullable(),
+  status: z.enum(["OPEN", "RESOLVED", "CLOSED"]).optional(),
+}).refine((value) => Object.keys(value).length > 0, "Provide at least one field to update");
 const ReportInput = z.object({ name: z.string().trim().min(1).max(240), reportType: z.string().trim().min(1).max(80), payload: JsonObject.optional() });
 const DocumentSearchInput = z.object({ query: z.string().trim().min(3).max(4000), metadataFilters: z.record(z.string()).optional() });
 
@@ -87,6 +95,7 @@ export function coreRoutes(prisma: PrismaClient, repo: AuthRepository, requireAu
   const predict = intelligence && intelligence.predict
     ? intelligence.predict.bind(intelligence)
     : undefined;
+  r.use("/analytics", reliabilityRoutes(prisma, repo));
   r.use("/analytics", analyticsRoutes(redis, repo, cache));
   r.get("/machines", requirePermission("machines:read", repo), asyncHandler(async (req, res) => { const s = scope(res), p = pagination(req); const filter = z.object({ category: z.enum(["ELECTRIC_MOTOR", "ROLLING_BEARING", "OTHER"]).optional(), archived: z.enum(["true", "false"]).optional(), search: z.string().max(160).optional() }).parse(req.query); const where = { organizationId: s.organizationId, ...(filter.category ? { category: filter.category } : {}), ...(filter.archived === "true" ? { archivedAt: { not: null } } : filter.archived === "false" ? { archivedAt: null } : {}), ...(filter.search ? { name: { contains: filter.search, mode: "insensitive" as const } } : {}) }; const [items, total] = await Promise.all([prisma.machine.findMany({ where, skip: p.skip, take: p.take, orderBy: { [p.sort === "title" ? "name" : p.sort]: p.order } }), prisma.machine.count({ where })]); sendSuccess(res, { items, page: p.page, pageSize: p.pageSize, total }); }));
   r.post("/machines", csrf, requirePermission("machines:write", repo), asyncHandler(async (req, res) => { const s = scope(res); const created = await prisma.machine.create({ data: { ...body(MachineInput, req), organizationId: s.organizationId } }); await cache?.invalidate("machine_metadata", s.organizationId); sendSuccess(res, created, 201); }));
@@ -342,6 +351,19 @@ export function coreRoutes(prisma: PrismaClient, repo: AuthRepository, requireAu
 
   r.get("/maintenance-cases", requirePermission("machines:read", repo), asyncHandler(async (_req, res) => { const s = scope(res); sendSuccess(res, await prisma.maintenanceCase.findMany({ where: { organizationId: s.organizationId }, orderBy: { createdAt: "desc" }, take: 100 })); }));
   r.post("/maintenance-cases", csrf, requirePermission("machines:write", repo), asyncHandler(async (req, res) => { const s = scope(res), input = body(CaseInput, req); await scopedMachine(prisma, s.organizationId, input.machineId); sendSuccess(res, await prisma.maintenanceCase.create({ data: { ...input, organizationId: s.organizationId, ...(input.status === "RESOLVED" || input.status === "CLOSED" ? { resolvedAt: new Date() } : {}) } }), 201); }));
+  r.patch("/maintenance-cases/:id", csrf, requirePermission("machines:write", repo), asyncHandler(async (req, res) => {
+    const s = scope(res);
+    const caseId = id(req);
+    const input = body(CasePatch, req);
+    const found = await prisma.maintenanceCase.findFirst({ where: { id: caseId, organizationId: s.organizationId } });
+    if (!found) throw new AppError("NOT_FOUND", "Maintenance case not found");
+    const closing = input.status === "RESOLVED" || input.status === "CLOSED";
+    const reopening = input.status === "OPEN";
+    sendSuccess(res, await prisma.maintenanceCase.update({
+      where: { id: caseId },
+      data: { ...input, ...(closing ? { resolvedAt: new Date() } : {}), ...(reopening ? { resolvedAt: null } : {}) },
+    }));
+  }));
   r.get("/reports", requirePermission("reports:read", repo), asyncHandler(async (_req, res) => { const s = scope(res); sendSuccess(res, await prisma.report.findMany({ where: { organizationId: s.organizationId }, orderBy: { updatedAt: "desc" }, take: 100 })); }));
   r.post("/reports", csrf, requirePermission("reports:create", repo), asyncHandler(async (req, res) => { const s = scope(res); sendSuccess(res, await prisma.report.create({ data: { ...body(ReportInput, req), organizationId: s.organizationId, createdById: s.userId } }), 201); }));
   r.get("/audit-logs", requirePermission("settings:view_audit", repo), asyncHandler(async (_req, res) => { const s = scope(res); sendSuccess(res, await prisma.auditLog.findMany({ where: { organizationId: s.organizationId }, orderBy: { createdAt: "desc" }, take: 100 })); }));
