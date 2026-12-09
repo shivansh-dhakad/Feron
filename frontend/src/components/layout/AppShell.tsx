@@ -16,8 +16,11 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquareText,
   Palette,
   Search,
+  ShieldAlert,
+  TrendingUp,
   Server,
   ShieldCheck,
   UserRound,
@@ -29,7 +32,9 @@ import { ThemeToggle } from "../../theme/ThemeToggle";
 import { BrandMark } from "../landing/BrandMark";
 import { Badge, Button, Drawer, LoadingIndicator, RubberNav } from "../ui";
 import { preloadRoute } from "../../lib/routeModules";
+import { roleHome } from "../../lib/home";
 
+type Role = "ADMIN" | "MAINTENANCE_ENGINEER" | "ANALYST" | "VIEWER";
 type NavItem = {
   to: string;
   label: string;
@@ -38,28 +43,58 @@ type NavItem = {
   permission?: Parameters<ReturnType<typeof useAuth>["hasPermission"]>[0];
 };
 
-const APP_NAV: NavItem[] = [
-  { to: "/dashboard", label: "Overview", icon: Home, permission: "machines:read" },
-  { to: "/machines", label: "Machines", icon: Cog, permission: "machines:read" },
-  { to: "/diagnostics", label: "Diagnostics", icon: Gauge, permission: "diagnostics:read" },
-  { to: "/investigations", label: "AI investigation", short: "Investigate", icon: Activity, permission: "investigations:read" },
-  { to: "/knowledge", label: "Knowledge explorer", short: "Knowledge", icon: BookOpen, permission: "documents:read" },
-  { to: "/maintenance", label: "Maintenance history", short: "History", icon: Wrench, permission: "machines:read" },
-  { to: "/reports", label: "Reports", icon: FileText, permission: "reports:read" },
+/* Each role has its own sidebar. Permissions are still checked by every API route;
+   these lists only decide which links a role sees, they are not the security boundary. */
+const NAV_BY_ROLE: Record<Role, NavItem[]> = {
+  ADMIN: [
+    { to: "/admin", label: "Overview", icon: LayoutDashboard, permission: "settings:view_audit" },
+    { to: "/admin/assets", label: "Assets & Machines", short: "Assets", icon: Boxes, permission: "settings:view_audit" },
+    { to: "/admin/team", label: "Users & Teams", short: "Teams", icon: Users, permission: "settings:view_audit" },
+    { to: "/admin/work-orders", label: "Work Orders", short: "Orders", icon: ClipboardList, permission: "settings:view_audit" },
+    { to: "/reports", label: "Operational Reports", short: "Reports", icon: FileText, permission: "reports:read" },
+    { to: "/knowledge", label: "Knowledge Base", short: "Docs", icon: BookOpen, permission: "documents:read" },
+    { to: "/admin/system", label: "System Health", short: "System", icon: Server, permission: "settings:view_audit" },
+    { to: "/admin/audit", label: "Audit Logs", short: "Audit", icon: ShieldCheck, permission: "settings:view_audit" },
+    { to: "/settings", label: "Settings", icon: Cog, permission: "settings:read" },
+  ],
+  MAINTENANCE_ENGINEER: [
+    { to: "/workspace", label: "My Workspace", short: "My work", icon: Home, permission: "machines:read" },
+    { to: "/machines", label: "My Machines", short: "Machines", icon: Cog, permission: "machines:read" },
+    { to: "/diagnostics", label: "Diagnostics", icon: Gauge, permission: "diagnostics:read" },
+    { to: "/assistant", label: "AI Assistant", short: "Assistant", icon: MessageSquareText, permission: "investigations:read" },
+    { to: "/investigations", label: "Investigations", short: "Investigate", icon: Activity, permission: "investigations:read" },
+    { to: "/work-orders", label: "Work Orders", short: "Orders", icon: ClipboardList, permission: "machines:read" },
+    { to: "/maintenance", label: "Maintenance History", short: "History", icon: Wrench, permission: "machines:read" },
+    { to: "/knowledge", label: "Knowledge Explorer", short: "Docs", icon: BookOpen, permission: "documents:read" },
+  ],
+  ANALYST: [
+    { to: "/analytics/reliability", label: "Reliability Overview", short: "Reliab.", icon: TrendingUp, permission: "reports:read" },
+    { to: "/analytics/faults", label: "Fault Analytics", short: "Faults", icon: BarChart3, permission: "reports:read" },
+    { to: "/analytics/risk", label: "Predictive Insights", short: "Risk", icon: Activity, permission: "reports:read" },
+    { to: "/analytics/model", label: "Model Performance", short: "Model", icon: Gauge, permission: "reports:read" },
+    { to: "/analytics/signals", label: "Signal Analysis", short: "Signals", icon: ChartNoAxesCombined, permission: "reports:read" },
+    { to: "/analytics/maintenance", label: "Maintenance Effectiveness", short: "Maint.", icon: Wrench, permission: "reports:read" },
+    { to: "/analytics/failure", label: "Failure Intelligence", short: "Failures", icon: ShieldAlert, permission: "reports:read" },
+    { to: "/reports", label: "Reports & Exports", short: "Reports", icon: FileText, permission: "reports:read" },
+  ],
+  VIEWER: [
+    { to: "/dashboard", label: "Overview", icon: LayoutDashboard, permission: "machines:read" },
+    { to: "/machines", label: "Machines", icon: Cog, permission: "machines:read" },
+    { to: "/diagnostics", label: "Diagnostics", icon: Gauge, permission: "diagnostics:read" },
+    { to: "/investigations", label: "Investigations", icon: Activity, permission: "investigations:read" },
+    { to: "/knowledge", label: "Knowledge Explorer", short: "Docs", icon: BookOpen, permission: "documents:read" },
+    { to: "/reports", label: "Reports", icon: FileText, permission: "reports:read" },
+  ],
+};
+
+const ACCOUNT_NAV: NavItem[] = [
+  { to: "/profile", label: "Profile & sessions", icon: UserRound },
+  { to: "/organization", label: "Organization access", icon: Building2, permission: "settings:manage_members" },
 ];
 
-const MANAGEMENT_NAV: NavItem[] = [
-  { to: "/admin", label: "Command center", icon: LayoutDashboard, permission: "settings:view_audit" },
-  { to: "/admin/assets", label: "Asset register", icon: Boxes, permission: "settings:view_audit" },
-  { to: "/admin/work-orders", label: "Work orders", icon: ClipboardList, permission: "settings:view_audit" },
-  { to: "/admin/team", label: "Users and teams", icon: Users, permission: "settings:view_audit" },
-  { to: "/admin/performance", label: "Plant performance", icon: BarChart3, permission: "settings:view_audit" },
-  { to: "/admin/system", label: "System health", icon: Server, permission: "settings:view_audit" },
-  { to: "/settings", label: "Settings", icon: ShieldCheck, permission: "settings:read" },
-  { to: "/analytics/cache", label: "Cache analytics", icon: ChartNoAxesCombined, permission: "reports:read" },
-  { to: "/organization", label: "Organization access", icon: Building2, permission: "settings:read" },
-  { to: "/profile", label: "Profile & sessions", icon: UserRound },
-];
+function allowedNav(items: NavItem[], hasPermission: ReturnType<typeof useAuth>["hasPermission"]): NavItem[] {
+  return items.filter((item) => !item.permission || hasPermission(item.permission));
+}
 
 const PUBLIC_NAV: NavItem[] = [
   { to: "/", label: "Public overview", short: "Overview", icon: Home },
@@ -77,23 +112,24 @@ function Brand({ to }: { to: string }) {
 
 /** Full navigation, used inside the mobile drawer. */
 function Nav({ onNavigate, authenticated, label }: { onNavigate?: () => void; authenticated: boolean; label: string }) {
-  const { hasPermission } = useAuth();
-  const primary = authenticated ? APP_NAV.filter((item) => !item.permission || hasPermission(item.permission)) : PUBLIC_NAV;
-  const management = authenticated ? MANAGEMENT_NAV.filter((item) => !item.permission || hasPermission(item.permission)) : [];
+  const { activeOrganization, hasPermission } = useAuth();
+  const role = (activeOrganization?.role ?? "VIEWER") as Role;
+  const primary = authenticated ? allowedNav(NAV_BY_ROLE[role], hasPermission) : PUBLIC_NAV;
+  const account = authenticated ? allowedNav(ACCOUNT_NAV, hasPermission) : [];
   return (
     <nav className="nav" aria-label={label}>
-      {authenticated ? <p className="nav__section-label">Workspace</p> : null}
+      {authenticated ? <p className="nav__section-label">{role === "ANALYST" ? "Analytics" : role === "ADMIN" ? "Administration" : "Workspace"}</p> : null}
       {primary.map(({ to, label: text, icon: Icon }) => (
         <NavLink key={to} to={to} end={to === "/"} className="nav__link" onClick={onNavigate}>
           <Icon size={18} aria-hidden="true" />
           <span>{text}</span>
         </NavLink>
       ))}
-      {authenticated ? (
+      {account.length ? (
         <>
-          <p className="nav__section-label">Manage</p>
-          {management.map(({ to, label: text, icon: Icon }) => (
-            <NavLink key={to} to={to} end={to === "/admin"} className="nav__link" onClick={onNavigate}>
+          <p className="nav__section-label">Account</p>
+          {account.map(({ to, label: text, icon: Icon }) => (
+            <NavLink key={to} to={to} className="nav__link" onClick={onNavigate}>
               <Icon size={18} aria-hidden="true" />
               <span>{text}</span>
             </NavLink>
@@ -275,6 +311,7 @@ export function AppShell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { isAuthenticated, activeOrganization, user, logout, hasPermission } = useAuth();
+  const role = (activeOrganization?.role ?? "VIEWER") as Role;
   useEffect(() => setMenuOpen(false), [pathname]);
 
   const displayName = user?.fullName ?? user?.email ?? "Account";
@@ -283,9 +320,9 @@ export function AppShell() {
     [displayName],
   );
 
-  const primary = isAuthenticated ? APP_NAV.filter((item) => !item.permission || hasPermission(item.permission)) : PUBLIC_NAV;
-  const management = isAuthenticated ? MANAGEMENT_NAV.filter((item) => !item.permission || hasPermission(item.permission)) : [];
-  const searchItems = useMemo(() => [...primary, ...management], [primary, management]);
+  const primary = isAuthenticated ? allowedNav(NAV_BY_ROLE[role], hasPermission) : PUBLIC_NAV;
+  const accountNav = isAuthenticated ? allowedNav(ACCOUNT_NAV, hasPermission) : [];
+  const searchItems = useMemo(() => [...primary, ...accountNav], [primary, accountNav]);
   const activePrimary =
     primary.find((item) => (item.to === "/" ? pathname === "/" : pathname === item.to || pathname.startsWith(`${item.to}/`)))?.to ?? "";
   const primaryTabs = primary.map(({ to, label: text, short, icon: Icon }) => ({
@@ -309,7 +346,7 @@ export function AppShell() {
           <Button className="dock__menu" variant="ghost" iconOnly aria-label="Open navigation" onClick={() => setMenuOpen(true)}>
             <Menu size={20} aria-hidden="true" />
           </Button>
-          <Brand to={isAuthenticated ? "/dashboard" : "/"} />
+          <Brand to={isAuthenticated ? roleHome(activeOrganization?.role) : "/"} />
 
           <div className="dock__tabs">
             <RubberNav
@@ -332,7 +369,7 @@ export function AppShell() {
               initials={initials}
               organization={activeOrganization?.organizationName}
               role={activeOrganization?.role}
-              items={management}
+              items={accountNav}
               onSignOut={() => void signOut()}
             />
           ) : (
