@@ -6,12 +6,18 @@ import { useAuth } from "../auth/AuthProvider";
 import { DEMO_LOGIN_OPTIONS, type DemoLoginAccount } from "../auth/demo-accounts";
 import { Button, Card, Input, PageHeader, ResponsiveContainer } from "../components/ui";
 import { ApiClientError } from "../lib/api";
+import { roleHome } from "../lib/home";
 
 export function LoginPage() {
   const { login, loginDemo, resendVerification, isLoading, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? "/profile";
+  const from = (location.state as { from?: string } | null)?.from ?? "/dashboard";
+
+  /** Each role lands on its own home when no protected page sent it here. */
+  function landingFor(role: string | undefined): string {
+    return from === "/dashboard" ? roleHome(role) : from;
+  }
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,8 +41,8 @@ export function LoginPage() {
     setUnverifiedEmail(null);
     setSubmitting(true);
     try {
-      await login(input);
-      setRedirectTo(from);
+      const result = await login(input);
+      setRedirectTo(landingFor(result.activeOrganization?.role));
     } catch (err) {
       if (err instanceof ApiClientError) {
         const reason =
@@ -72,8 +78,8 @@ export function LoginPage() {
     setSubmitting(true);
     setSubmittingDemoAccount(account);
     try {
-      await loginDemo(account);
-      setRedirectTo(from);
+      const result = await loginDemo(account);
+      setRedirectTo(landingFor(result.activeOrganization?.role));
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Demo sign in failed. Please try again.");
     } finally {

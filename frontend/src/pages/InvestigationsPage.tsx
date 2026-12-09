@@ -1,14 +1,18 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BrainCircuit, CheckCircle2, FileSearch, MessageSquareText, Sparkles } from "lucide-react";
+import { BrainCircuit, CheckCircle2, FileCheck2, FileSearch, MessageSquareText, Sparkles } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { useAuth } from "../auth/AuthProvider";
+import { InvestigationReport } from "../components/engineer/EngineerPanels";
 import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingIndicator, PageHeader, ResponsiveContainer, Select } from "../components/ui";
 import { ApiClientError, apiGet, apiMutate } from "../lib/api";
-import { InvestigationSchema, MachineSchema, getData } from "../lib/workspace";
+import { OUTCOMES, buildReport, confidenceLabel, prettyFault } from "../lib/engineer";
+import { DiagnosticSchema, InvestigationSchema, MachineSchema, ReportSchema, getData } from "../lib/workspace";
 
 const MachineListSchema = z.object({ items: z.array(MachineSchema) });
+const DiagnosticListSchema = z.array(DiagnosticSchema);
 const InvestigationListSchema = z.object({ items: z.array(InvestigationSchema) });
+const ReportResponseSchema = z.object({ success: z.literal(true), data: ReportSchema }).passthrough();
 const RunResultSchema = z.object({
   investigationId: z.string(),
   summary: z.string(),
@@ -40,6 +44,10 @@ export function InvestigationsPage() {
     queryKey: ["workspace", "investigations", activeOrganization?.organizationId],
     queryFn: ({ signal }) => getData("/investigations?page=1&pageSize=100", InvestigationListSchema, signal),
   });
+  const diagnosticsQuery = useQuery({
+    queryKey: ["workspace", "diagnostics", activeOrganization?.organizationId],
+    queryFn: ({ signal }) => getData("/diagnostics", DiagnosticListSchema, signal),
+  });
   const [machineId, setMachineId] = useState("");
   const [question, setQuestion] = useState("");
   const [selectedId, setSelectedId] = useState("");
@@ -47,6 +55,8 @@ export function InvestigationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
+  const [savingReport, setSavingReport] = useState(false);
+  const [reportInput, setReportInput] = useState({ inspection: "", confirmed: "", action: "", outcome: OUTCOMES[0] as string });
   const [result, setResult] = useState<z.infer<typeof RunResultSchema> | null>(null);
   const machineOptions = useMemo(() => machinesQuery.data?.items.map((machine) => ({ value: machine.id, label: machine.name })) ?? [], [machinesQuery.data?.items]);
 
@@ -127,6 +137,58 @@ export function InvestigationsPage() {
   }
 
   const selectedInvestigation = investigationsQuery.data?.items.find((item) => item.id === selectedId);
+  const reportMachineId = selectedInvestigation?.machineId ?? machineId;
+  const reportMachine = machinesQuery.data?.items.find((item) => item.id === reportMachineId);
+  const latestDiagnostic = diagnosticsQuery.data?.find((item) => item.machineId === reportMachineId && item.status === "COMPLETED");
+  const canSaveReport = hasPermission("reports:create");
+  const reportFields = buildReport({
+    machine: reportMachine?.name ?? "Machine not selected",
+    prediction: prettyFault(result?.predictedFault ?? latestDiagnostic?.faultClass),
+    confidence: latestDiagnostic ? `${confidenceLabel(latestDiagnostic.confidence)} model confidence` : "Not scored",
+    evidence: result ? `${result.evidence.length} cited passages · ${result.sourceCitations.length} citations` : "No evidence retrieved",
+    hypotheses: result?.rootCauseHypotheses.length
+      ? result.rootCauseHypotheses.map((item) => item.finding).join("; ")
+      : "No supported hypothesis",
+    inspection: reportInput.inspection,
+    confirmed: reportInput.confirmed,
+    action: reportInput.action,
+    outcome: reportInput.outcome,
+  });
+
+  async function saveReport(event: FormEvent) {
+    event.preventDefault();
+    if (!selectedId) return;
+    setError(null);
+    setNotice(null);
+    setSavingReport(true);
+    try {
+      await apiMutate("POST", "/reports", {
+        schema: ReportResponseSchema,
+        body: {
+          name: `Investigation report — ${reportFields.machine} — ${new Date().toLocaleDateString()}`,
+          reportType: "INVESTIGATION_REPORT",
+          payload: {
+            investigationId: selectedId,
+            machineId: reportMachineId,
+            machine: reportFields.machine,
+            mlPrediction: reportFields.prediction,
+            modelConfidence: reportFields.confidence,
+            supportingEvidence: reportFields.evidence,
+            aiHypotheses: reportFields.hypotheses,
+            inspectionPerformed: reportFields.inspection,
+            confirmedFault: reportFields.confirmed,
+            correctiveAction: reportFields.action,
+            outcome: reportFields.outcome,
+          },
+        },
+      });
+      setNotice("Investigation report saved. Prediction, hypothesis and confirmed fault stay in separate fields.");
+    } catch (reason) {
+      setError(reason instanceof ApiClientError ? reason.message : "The investigation report could not be saved.");
+    } finally {
+      setSavingReport(false);
+    }
+  }
 
   return (
     <ResponsiveContainer size="wide">
@@ -176,16 +238,16 @@ export function InvestigationsPage() {
               </div>
             </Card>
             <div className="grid grid--2">
-              <Card title="Root-cause hypotheses">
+              <Card title="Root-cause hypotheses" className="eng-fill">
                 {result.rootCauseHypotheses.length ? <ul className="workspace-bullet-list">{result.rootCauseHypotheses.map((item, index) => <li key={index}><strong>{item.finding}</strong><span>Uncertainty: {item.uncertainty}</span><small>Evidence: {item.evidenceIds.join(", ") || "No linked evidence"}</small></li>)}</ul> : <EmptyState title="No supported hypotheses" description="The investigation did not find evidence strong enough to support a root-cause hypothesis." />}
               </Card>
-              <Card title="Recommended inspections">
+              <Card title="Recommended inspections" className="eng-fill">
                 {result.suggestedInspections.length ? <ul className="workspace-bullet-list">{result.suggestedInspections.map((item, index) => <li key={index}><strong>{item.finding}</strong><small>Evidence: {item.evidenceIds.join(", ") || "No linked evidence"}</small></li>)}</ul> : <EmptyState title="No inspections suggested" description="Review the available evidence and decide on an appropriate next step." />}
               </Card>
-              <Card title="Missing information">
+              <Card title="Missing information" className="eng-fill">
                 {result.missingInformation.length ? <ul className="workspace-bullet-list">{result.missingInformation.map((item, index) => <li key={index}><span>{item}</span></li>)}</ul> : <EmptyState title="No missing information identified" description="The system did not identify specific evidence gaps." />}
               </Card>
-              <Card title="Retrieved evidence & citations">
+              <Card title="Retrieved evidence & citations" className="eng-fill eng-wide">
                 {result.evidence.length ? <ul className="workspace-bullet-list">{result.evidence.map((item) => <li key={item.evidenceId}><strong><Badge tone="info">{item.sourceType}</Badge> {item.evidenceId}</strong><span>{item.content}</span><small>{JSON.stringify(item.citation)}</small></li>)}</ul> : <EmptyState title="No evidence retrieved" description="No supporting source content was returned for this question." />}
               </Card>
             </div>
@@ -198,6 +260,30 @@ export function InvestigationsPage() {
                 </form>
               </div>
             </Card> : null}
+            {selectedId && result ? (
+              <Card title="Investigation report" headerAction={<Badge tone="neutral">Engineer record</Badge>}>
+                <div className="eng-split">
+                  <form className="stack" onSubmit={(event) => void saveReport(event)}>
+                    <label className="field">
+                      <span className="field__label">Inspection performed</span>
+                      <textarea className="control workspace-textarea" value={reportInput.inspection} onChange={(event) => setReportInput((value) => ({ ...value, inspection: event.target.value }))} rows={3} maxLength={8000} placeholder="What you checked, measured and isolated on the machine." />
+                    </label>
+                    <Input label="Confirmed fault" value={reportInput.confirmed} onChange={(event) => setReportInput((value) => ({ ...value, confirmed: event.target.value }))} placeholder="Your final finding after the inspection" />
+                    <label className="field">
+                      <span className="field__label">Corrective action</span>
+                      <textarea className="control workspace-textarea" value={reportInput.action} onChange={(event) => setReportInput((value) => ({ ...value, action: event.target.value }))} rows={3} maxLength={8000} placeholder="Parts replaced, alignment, lubrication or rework." />
+                    </label>
+                    <Select label="Outcome" value={reportInput.outcome} options={OUTCOMES.map((value) => ({ value, label: value }))} onChange={(event) => setReportInput((value) => ({ ...value, outcome: event.target.value }))} hint="Resolved, monitoring, or unresolved." />
+                    <Button type="submit" loading={savingReport} disabled={!canSaveReport} leadingIcon={<FileCheck2 size={16} aria-hidden="true" />}>Save investigation report</Button>
+                    <p className="workspace-footnote">The model class, the assistant hypothesis and your confirmed fault are saved as separate fields. Saved reports join the organization knowledge base for future investigations.</p>
+                  </form>
+                  <div className="stack">
+                    <h3 className="workspace-subtitle">Report preview</h3>
+                    <InvestigationReport report={reportFields} />
+                  </div>
+                </div>
+              </Card>
+            ) : null}
           </div>
         ) : selectedId ? <Card><EmptyState title="No generated result available" description="Select a new investigation or run it again if the previous attempt did not finish." /></Card> : null}
       </div>

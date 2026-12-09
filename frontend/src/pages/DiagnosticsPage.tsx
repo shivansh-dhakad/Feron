@@ -1,21 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, FileUp, FlaskConical, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { z } from "zod";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer as ChartContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { useAuth } from "../auth/AuthProvider";
+import { PredictionPanel, SignalCharts, SignalFacts } from "../components/engineer/EngineerPanels";
 import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingIndicator, PageHeader, ResponsiveContainer, Select } from "../components/ui";
 import { ApiClientError, apiMutate } from "../lib/api";
+import { confidenceLabel, demoSignal, parseSignal, prettyFault, signalStats, validationSummary } from "../lib/engineer";
 import { DiagnosticSchema, MachineSchema, getData, type Machine } from "../lib/workspace";
 import { assetProfile, formatDateTime, healthIndex, healthOf, type HealthEntry } from "../lib/admin";
 
@@ -35,22 +27,6 @@ const DiagnosticResponseSchema = z.object({ success: z.literal(true), data: Diag
 type Metadata = { rpm: string; load_pct: string; power_kw: string; age_years: string; temperature_c: string; machine_type: string; bearing_model: string; sensor_mount: string };
 const emptyMetadata: Metadata = { rpm: "", load_pct: "", power_kw: "", age_years: "", temperature_c: "", machine_type: "", bearing_model: "", sensor_mount: "" };
 const demoMetadata: Metadata = { rpm: "1480", load_pct: "72", power_kw: "75", age_years: "5", temperature_c: "58", machine_type: "pump", bearing_model: "6205", sensor_mount: "bearing_housing" };
-
-function demoSignal(): number[] {
-  return Array.from({ length: 2048 }, (_, i) => {
-    const t = i / 2048;
-    return Math.sin(2 * Math.PI * 24.7 * t) + 0.35 * Math.sin(2 * Math.PI * 49.4 * t) + (Math.random() - 0.5) * 0.15;
-  });
-}
-
-function parseSignal(text: string): number[] {
-  const cells = text.trim().split(/[,\s;]+/).filter(Boolean);
-  if (cells.length && /^(value|signal|vibration|sample)$/i.test(cells[0] ?? "")) cells.shift();
-  const signal = cells.map((cell) => Number(cell));
-  if (signal.some((value) => !Number.isFinite(value))) throw new Error("The file must contain only numeric vibration samples.");
-  if (signal.length !== 2048) throw new Error(`Expected exactly 2,048 samples; found ${signal.length}.`);
-  return signal;
-}
 
 function resultFrom(value: unknown) {
   const parsed = PredictionResultSchema.safeParse(value);
@@ -178,7 +154,8 @@ export function DiagnosticsPage() {
     queryKey: ["workspace", "diagnostics", activeOrganization?.organizationId],
     queryFn: ({ signal }) => getData("/diagnostics", DiagnosticListSchema, signal),
   });
-  const [machineId, setMachineId] = useState("");
+  const [searchParams] = useSearchParams();
+  const [machineId, setMachineId] = useState(() => searchParams.get("machine") ?? "");
   const [file, setFile] = useState<File | null>(null);
   const [signal, setSignal] = useState<number[] | null>(null);
   const [usingDemo, setUsingDemo] = useState(false);
@@ -195,6 +172,13 @@ export function DiagnosticsPage() {
     : [];
   const setMetaField = (key: keyof Metadata) => (event: ChangeEvent<HTMLInputElement>) => setMetadata((current) => ({ ...current, [key]: event.target.value }));
   const healthIdx = useMemo(() => healthIndex(diagnosticsQuery.data ?? []), [diagnosticsQuery.data]);
+  const selectedMachine = machineItems.find((machine) => machine.id === machineId);
+  const validation = signal ? validationSummary(signalStats(signal)) : null;
+  const machineDiagnostics = useMemo(
+    () => (diagnosticsQuery.data ?? []).filter((item) => item.machineId === machineId && item.status === "COMPLETED"),
+    [diagnosticsQuery.data, machineId],
+  );
+  const previousRun = machineDiagnostics.find((item) => item.id !== prediction?.diagnosticId) ?? null;
 
   async function selectFile(nextFile: File | null) {
     setError(null);
@@ -324,11 +308,11 @@ export function DiagnosticsPage() {
                       {file && signal ? <div className="workspace-file-summary"><FileUp size={16} aria-hidden="true" /><span>{file.name}</span><Badge tone="success">{signal.length.toLocaleString()} samples</Badge></div> : null}
                       {usingDemo && signal ? <div className="workspace-file-summary"><FlaskConical size={16} aria-hidden="true" /><span>Demo signal</span><Badge tone="info">{signal.length.toLocaleString()} samples</Badge></div> : null}
                       <div className="workspace-form-grid">
-                        <Input label="RPM" type="number" min="1" value={metadata.rpm} onChange={setMetaField("rpm")} required />
-                        <Input label="Load (%)" type="number" min="0" max="100" value={metadata.load_pct} onChange={setMetaField("load_pct")} required />
-                        <Input label="Power (kW)" type="number" min="0.1" value={metadata.power_kw} onChange={setMetaField("power_kw")} required />
-                        <Input label="Machine age (years)" type="number" min="0" value={metadata.age_years} onChange={setMetaField("age_years")} required />
-                        <Input label="Temperature (°C)" type="number" value={metadata.temperature_c} onChange={setMetaField("temperature_c")} required />
+                        <Input label="RPM" type="number" min="1" step="any" value={metadata.rpm} onChange={setMetaField("rpm")} required />
+                        <Input label="Load (%)" type="number" min="0" max="100" step="any" value={metadata.load_pct} onChange={setMetaField("load_pct")} required />
+                        <Input label="Power (kW)" type="number" min="0.1" step="any" value={metadata.power_kw} onChange={setMetaField("power_kw")} required />
+                        <Input label="Machine age (years)" type="number" min="0" step="any" value={metadata.age_years} onChange={setMetaField("age_years")} required />
+                        <Input label="Temperature (°C)" type="number" step="any" value={metadata.temperature_c} onChange={setMetaField("temperature_c")} required />
                         <Input label="Machine type" value={metadata.machine_type} onChange={setMetaField("machine_type")} required />
                         <Input label="Bearing model" value={metadata.bearing_model} onChange={setMetaField("bearing_model")} required />
                         <Input label="Sensor mount" value={metadata.sensor_mount} onChange={setMetaField("sensor_mount")} required />
@@ -345,25 +329,74 @@ export function DiagnosticsPage() {
             <Card title="Latest diagnostic result" headerAction={<ShieldCheck size={18} aria-hidden="true" />}>
               {prediction ? (
                 <div className="stack">
-                  <div className="workspace-result-head"><span className="workspace-result-label">Predicted class</span><strong>{prediction.predictedFault.replaceAll("_", " ")}</strong><Badge tone={prediction.predictedFault === "healthy" ? "success" : "warning"}>{(prediction.confidence * 100).toFixed(1)}% confidence</Badge></div>
-                  <div className="workspace-chart workspace-chart--tall">
-                    <ChartContainer width="100%" height="100%">
-                      <BarChart data={Object.entries(prediction.classProbabilities).map(([fault, probability]) => ({ fault: fault.replaceAll("_", " "), probability: probability * 100 }))} layout="vertical" margin={{ left: 16, right: 20 }}>
-                        <CartesianGrid stroke="var(--color-border)" horizontal={false} />
-                        <XAxis type="number" domain={[0, 100]} unit="%" tick={{ fill: "var(--color-text-muted)", fontSize: 11 }} />
-                        <YAxis type="category" dataKey="fault" width={104} tick={{ fill: "var(--color-text-muted)", fontSize: 11 }} />
-                        <Tooltip formatter={(value) => [`${Number(value).toFixed(1)}%`, "Probability"]} />
-                        <Bar dataKey="probability" name="Probability" fill="var(--color-accent)" radius={[0, 4, 4, 0]} />
-                      </BarChart>
-                    </ChartContainer>
-                  </div>
-                  {signal ? <div><h3 className="workspace-subtitle">Signal preview</h3><div className="workspace-chart workspace-chart--signal"><ChartContainer width="100%" height="100%"><LineChart data={signal.slice(0, 256).map((value, index) => ({ sample: index + 1, amplitude: value }))}><CartesianGrid stroke="var(--color-border)" /><XAxis dataKey="sample" tick={{ fill: "var(--color-text-muted)", fontSize: 10 }} /><YAxis tick={{ fill: "var(--color-text-muted)", fontSize: 10 }} /><Tooltip /><Line type="monotone" dataKey="amplitude" dot={false} stroke="var(--chart-1)" strokeWidth={1.5} /></LineChart></ChartContainer></div></div> : null}
-                  <dl className="workspace-details"><div><dt>Model version</dt><dd>{prediction.modelVersion}</dd></div><div><dt>Inference time</dt><dd>{prediction.processingTimeMs.toFixed(1)} ms</dd></div><div><dt>Features</dt><dd>{featureColumns.length || "—"}</dd></div></dl>
+                  <PredictionPanel
+                    machineName={selectedMachine?.name ?? "Selected machine"}
+                    fault={prediction.predictedFault}
+                    confidence={prediction.confidence}
+                    probabilities={prediction.classProbabilities}
+                    previous={previousRun ? { fault: previousRun.faultClass ?? null, confidence: previousRun.confidence ?? null, at: previousRun.createdAt ?? null } : null}
+                  />
+                  <dl className="workspace-details workspace-details--compact">
+                    <div><dt>Model version</dt><dd>{prediction.modelVersion}</dd></div>
+                    <div><dt>Inference time</dt><dd>{prediction.processingTimeMs.toFixed(1)} ms</dd></div>
+                    <div><dt>Features</dt><dd>{featureColumns.length || "—"}</dd></div>
+                  </dl>
                   {featureColumns.length ? <div><h3 className="workspace-subtitle">Model feature set</h3><ul className="workspace-feature-tags">{featureColumns.map((column) => <li key={column}>{column}</li>)}</ul></div> : null}
                 </div>
               ) : <EmptyState title="No prediction in this session" description="Load demo data or upload a signal, then run a diagnostic to see results here." />}
             </Card>
           </div>
+        ) : null}
+
+        {signal && !isAdmin ? (
+          <Card
+            title="Signal analysis"
+            headerAction={<Badge tone={validation?.ok ? "success" : "danger"}>{validation?.ok ? "Signal validated" : "Validation failed"}</Badge>}
+          >
+            <div className="stack">
+              <div className="eng-split eng-split--even">
+                <SignalFacts signal={signal} />
+                <dl className="workspace-details workspace-details--compact">
+                  <div><dt>Sample rate</dt><dd>2,048 Hz</dd></div>
+                  <div><dt>Expected samples</dt><dd>2,048</dd></div>
+                  <div><dt>Source</dt><dd>{file?.name ?? (usingDemo ? "Demo signal" : "Uploaded signal")}</dd></div>
+                  <div><dt>Machine</dt><dd>{selectedMachine?.name ?? "Not selected"}</dd></div>
+                  <div><dt>Checks run</dt><dd>Length, numeric values, variation</dd></div>
+                </dl>
+              </div>
+              <SignalCharts signal={signal} />
+            </div>
+          </Card>
+        ) : null}
+
+        {!isAdmin ? (
+          <Card title="Compare with earlier readings" headerAction={<Badge tone="neutral">{machineDiagnostics.length} on record</Badge>}>
+            {!machineId ? (
+              <p className="workspace-muted">Select a machine to compare its latest prediction with earlier runs.</p>
+            ) : machineDiagnostics.length ? (
+              <div className="stack">
+                <div className="workspace-card-grid workspace-card-grid--compact">
+                  {machineDiagnostics.slice(0, 6).map((item, index) => {
+                    const older = machineDiagnostics[index + 1];
+                    const delta = item.confidence != null && older?.confidence != null ? (item.confidence - older.confidence) * 100 : null;
+                    return (
+                      <article className="workspace-history-card" key={item.id}>
+                        <div className="workspace-card-heading">
+                          <strong>{prettyFault(item.faultClass)}</strong>
+                          <Badge tone={item.faultClass === "healthy" ? "success" : "warning"}>{confidenceLabel(item.confidence)}</Badge>
+                        </div>
+                        <span>{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Time unavailable"}</span>
+                        <small>{delta == null ? "No earlier run to compare" : `Model confidence ${delta >= 0 ? "up" : "down"} ${Math.abs(delta).toFixed(1)} points from the earlier run`}</small>
+                      </article>
+                    );
+                  })}
+                </div>
+                <p className="workspace-footnote">Each reading keeps its own class and confidence. A change in the model score is a trend, not proof of a mechanical failure.</p>
+              </div>
+            ) : (
+              <EmptyState title="No earlier readings" description="Run a diagnostic on this machine to build a comparison history." />
+            )}
+          </Card>
         ) : null}
 
         {!isAdmin && !machinesQuery.isPending && !machinesQuery.isError ? <HealthReport machines={machineItems} index={healthIdx} /> : null}

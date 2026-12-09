@@ -23,6 +23,9 @@ import { VerifyEmailPage } from "./pages/VerifyEmailPage";
 import { ThemeProvider } from "./theme/ThemeProvider";
 import {
   AdminAssetsPage,
+  AdminAuditPage,
+  AssistantPage,
+  EngineerWorkspacePage,
   AdminOverviewPage,
   AdminPerformancePage,
   AdminSystemPage,
@@ -36,8 +39,10 @@ import {
   MachineDetailPage,
   MachinesPage,
   MaintenanceHistoryPage,
+  ReliabilityAnalyticsPage,
   ReportsPage,
   SettingsPage,
+  WorkOrdersPage,
   WorkspaceDashboardPage,
 } from "./lib/routeModules";
 
@@ -138,6 +143,9 @@ export function App() {
             <Route element={<AppShell />}>
               <Route path="status" element={<StatusPage />} />
               <Route path="dashboard" element={<ProtectedRoute requiredPermission="machines:read"><WorkspaceDashboardPage /></ProtectedRoute>} />
+              <Route path="workspace" element={<ProtectedRoute requiredPermission="machines:read"><EngineerWorkspacePage /></ProtectedRoute>} />
+              <Route path="work-orders" element={<ProtectedRoute requiredPermission="machines:read"><WorkOrdersPage /></ProtectedRoute>} />
+              <Route path="assistant" element={<ProtectedRoute requiredPermission="investigations:read"><AssistantPage /></ProtectedRoute>} />
               <Route path="machines" element={<ProtectedRoute requiredPermission="machines:read"><MachinesPage /></ProtectedRoute>} />
               <Route path="machines/:id" element={<ProtectedRoute requiredPermission="machines:read"><MachineDetailPage /></ProtectedRoute>} />
               <Route path="diagnostics" element={<ProtectedRoute requiredPermission="diagnostics:read"><DiagnosticsPage /></ProtectedRoute>} />
@@ -145,6 +153,13 @@ export function App() {
               <Route path="knowledge" element={<ProtectedRoute requiredPermission="documents:read"><KnowledgeExplorerPage /></ProtectedRoute>} />
               <Route path="maintenance" element={<ProtectedRoute requiredPermission="machines:read"><MaintenanceHistoryPage /></ProtectedRoute>} />
               <Route path="reports" element={<ProtectedRoute requiredPermission="reports:read"><ReportsPage /></ProtectedRoute>} />
+              <Route path="analytics/reliability" element={<ProtectedRoute requiredPermission="reports:read"><ReliabilityAnalyticsPage /></ProtectedRoute>} />
+              <Route path="analytics/faults" element={<ProtectedRoute requiredPermission="reports:read"><ReliabilityAnalyticsPage initialTab="patterns" /></ProtectedRoute>} />
+              <Route path="analytics/risk" element={<ProtectedRoute requiredPermission="reports:read"><ReliabilityAnalyticsPage initialTab="risk" /></ProtectedRoute>} />
+              <Route path="analytics/model" element={<ProtectedRoute requiredPermission="reports:read"><ReliabilityAnalyticsPage initialTab="model" /></ProtectedRoute>} />
+              <Route path="analytics/signals" element={<ProtectedRoute requiredPermission="reports:read"><ReliabilityAnalyticsPage initialTab="features" /></ProtectedRoute>} />
+              <Route path="analytics/maintenance" element={<ProtectedRoute requiredPermission="reports:read"><ReliabilityAnalyticsPage initialTab="maintenance" /></ProtectedRoute>} />
+              <Route path="analytics/failure" element={<ProtectedRoute requiredPermission="reports:read"><ReliabilityAnalyticsPage initialTab="failure" /></ProtectedRoute>} />
               <Route path="settings" element={<ProtectedRoute requiredPermission="settings:read"><SettingsPage /></ProtectedRoute>} />
               <Route
                 path="analytics/cache"
@@ -160,6 +175,7 @@ export function App() {
               <Route path="admin/team" element={<ProtectedRoute requiredPermission="settings:view_audit"><AdminTeamPage /></ProtectedRoute>} />
               <Route path="admin/performance" element={<ProtectedRoute requiredPermission="settings:view_audit"><AdminPerformancePage /></ProtectedRoute>} />
               <Route path="admin/system" element={<ProtectedRoute requiredPermission="settings:view_audit"><AdminSystemPage /></ProtectedRoute>} />
+              <Route path="admin/audit" element={<ProtectedRoute requiredPermission="settings:view_audit"><AdminAuditPage /></ProtectedRoute>} />
               <Route
                 path="profile"
                 element={
