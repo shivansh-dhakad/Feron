@@ -88,7 +88,7 @@ class RedisCache:
                 socket_timeout=2,
             ),
         )
-        self._log = structlog.get_logger("maintiq.cache")
+        self._log = structlog.get_logger("feron.cache")
 
     def _cache_key(
         self,
@@ -99,7 +99,7 @@ class RedisCache:
     ) -> str:
         digest = _digest(_canonical_json(key_parts))
         return (
-            f"maintiq:cache:{category}:{_digest(organization_id)}:"
+            f"feron:cache:{category}:{_digest(organization_id)}:"
             f"{_digest(authorization_scope)}:{digest}"
         )
 
@@ -108,13 +108,13 @@ class RedisCache:
         return _digest(organization_id)
 
     def _metrics_key(self, organization_id: str, category: CacheCategory) -> str:
-        return f"maintiq:cache:metrics:{self._org_hash(organization_id)}:{category}"
+        return f"feron:cache:metrics:{self._org_hash(organization_id)}:{category}"
 
     def _index_key(self, organization_id: str, category: CacheCategory) -> str:
-        return f"maintiq:cache:index:{self._org_hash(organization_id)}:{category}"
+        return f"feron:cache:index:{self._org_hash(organization_id)}:{category}"
 
     def _generation_key(self, organization_id: str, category: CacheCategory) -> str:
-        return f"maintiq:cache:generation:{self._org_hash(organization_id)}:{category}"
+        return f"feron:cache:generation:{self._org_hash(organization_id)}:{category}"
 
     def _record(
         self,
@@ -136,7 +136,7 @@ class RedisCache:
         pipe = self._redis.pipeline()
         metrics_key = self._metrics_key(organization_id, category)
         timeseries_key = (
-            f"maintiq:cache:timeseries:{self._org_hash(organization_id)}:"
+            f"feron:cache:timeseries:{self._org_hash(organization_id)}:"
             f"{category}:{bucket}"
         )
         for key in (metrics_key, timeseries_key):
@@ -286,7 +286,7 @@ class RedisCache:
     def generation(self, category: CacheCategory, organization_id: str) -> str:
         try:
             return self._redis.get(
-                f"maintiq:cache:generation:{self._org_hash(organization_id)}:{category}"
+                f"feron:cache:generation:{self._org_hash(organization_id)}:{category}"
             ) or "0"
         except redis.RedisError as exc:
             self._cache_error(organization_id, category, exc)

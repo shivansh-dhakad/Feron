@@ -33,9 +33,9 @@ def _error(request: Request, status: int, code: str, message: str, details: obje
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging(settings.log_level, development=settings.app_env == "development")
-    log = structlog.get_logger("maintiq.intelligence")
+    log = structlog.get_logger("feron.intelligence")
 
-    app = FastAPI(title="MaintIQ Intelligence Service", version=__version__, docs_url="/docs")
+    app = FastAPI(title="FERON Intelligence Service", version=__version__, docs_url="/docs")
 
     @app.on_event("startup")
     async def load_model() -> None:

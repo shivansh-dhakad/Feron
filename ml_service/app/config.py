@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     rag_embedding_model: str = "BAAI/bge-small-en-v1.5"
     rag_embedding_dimensions: int = Field(default=384, ge=1)
     rag_reranker_model: str = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-    rag_collection_name: str = "maintiq_document_chunks"
+    rag_collection_name: str = "feron_document_chunks"
     rag_max_file_size_bytes: int = Field(default=20_000_000, ge=1)
     rag_min_relevance_score: float = Field(default=0.15, ge=0, le=1)
     llm_provider: str = "ollama"

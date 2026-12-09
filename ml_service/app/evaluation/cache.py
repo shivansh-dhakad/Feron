@@ -70,7 +70,7 @@ def benchmark_retrieval_cache(
             "Retrieval evaluation dependencies are missing; install ml_service "
             "with the [evaluation] extra"
         )
-    collection_name = f"maintiq_eval_{uuid4().hex}"
+    collection_name = f"feron_eval_{uuid4().hex}"
     organization_id = str(uuid4())
     evaluation_settings = settings.model_copy(
         update={"rag_collection_name": collection_name}

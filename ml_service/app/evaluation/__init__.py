@@ -1,2 +1,2 @@
-"""Reproducible, dataset-backed evaluation utilities for MaintIQ."""
+"""Reproducible, dataset-backed evaluation utilities for FERON."""
 

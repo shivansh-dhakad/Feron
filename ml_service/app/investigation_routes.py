@@ -41,7 +41,7 @@ async def run_investigation(
     request: Request,
     settings: Annotated[Settings, Depends(get_settings)],
     rag: Annotated[RagService, Depends(get_rag_service)],
-    internal_token: Annotated[str | None, Header(alias="x-maintiq-internal-token")] = None,
+    internal_token: Annotated[str | None, Header(alias="x-feron-internal-token")] = None,
 ) -> ApiSuccess[InvestigationResult]:
     configured_token = settings.investigation_internal_token
     if configured_token is None:

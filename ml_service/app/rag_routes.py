@@ -12,7 +12,7 @@ from app.schemas import ApiMeta, ApiSuccess, RagSearchRequest
 
 async def require_internal_token(
     settings: Annotated[Settings, Depends(get_settings)],
-    internal_token: Annotated[str | None, Header(alias="x-maintiq-internal-token")] = None,
+    internal_token: Annotated[str | None, Header(alias="x-feron-internal-token")] = None,
 ) -> None:
     configured_token = settings.investigation_internal_token
     if configured_token is None:

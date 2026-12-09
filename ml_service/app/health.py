@@ -9,7 +9,7 @@ from app.config import Settings, get_settings
 from app.probes import Probe, build_probes, run_probe
 from app.schemas import ApiMeta, ApiSuccess, LivenessData, ReadinessData
 
-SERVICE = "maintiq-intelligence"
+SERVICE = "feron-intelligence"
 _started = time.monotonic()
 router = APIRouter(prefix="/health", tags=["health"])
 

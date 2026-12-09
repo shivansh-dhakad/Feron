@@ -73,7 +73,7 @@ class ModelService:
         predicted = max(mapping, key=mapping.get)
         result = Prediction(str(uuid.uuid4()), predicted, mapping, mapping[predicted], MODEL_VERSION, columns, (time.perf_counter() - started) * 1000, "valid")
         self._predictions[result.diagnostic_id] = result
-        structlog.get_logger("maintiq.intelligence").info("prediction_completed", diagnostic_id=result.diagnostic_id, predicted_fault=predicted, confidence=result.confidence, model_version=MODEL_VERSION)
+        structlog.get_logger("feron.intelligence").info("prediction_completed", diagnostic_id=result.diagnostic_id, predicted_fault=predicted, confidence=result.confidence, model_version=MODEL_VERSION)
         return result
 
     def get(self, diagnostic_id: str) -> Prediction | None:
