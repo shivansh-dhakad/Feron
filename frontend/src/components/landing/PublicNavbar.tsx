@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowUpRight, Menu } from "lucide-react";
 import { useAuth } from "../../auth/AuthProvider";
+import { roleHome } from "../../lib/home";
 import { track } from "../../lib/analytics";
 import { ThemeToggle } from "../../theme/ThemeToggle";
 import { Button, Drawer, RubberNav } from "../ui";
@@ -22,7 +23,8 @@ export function PublicNavbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { pathname, hash } = useLocation();
   const navigate = useNavigate();
-  const { isAuthenticated, logout } = useAuth();
+  const { isAuthenticated, logout, activeOrganization } = useAuth();
+  const workspaceHome = roleHome(activeOrganization?.role);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -51,7 +53,7 @@ export function PublicNavbar() {
           <ThemeToggle />
           {isAuthenticated ? (
             <>
-              <Link to="/profile" className="btn btn--primary btn--sm pub-dock__cta">
+              <Link to={workspaceHome} className="btn btn--primary btn--sm pub-dock__cta">
                 Workspace
               </Link>
               <Button variant="ghost" size="sm" onClick={() => void logout()}>
@@ -120,7 +122,7 @@ export function PublicNavbar() {
         <div className="pub-drawer-nav__actions">
           {isAuthenticated ? (
             <>
-              <Link to="/profile" className="btn btn--primary" onClick={() => setMenuOpen(false)}>
+              <Link to={workspaceHome} className="btn btn--primary" onClick={() => setMenuOpen(false)}>
                 Workspace
               </Link>
               <Button

@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { Route, Routes } from "react-router-dom";
-import { AuthProvider } from "./auth/AuthProvider";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { AuthProvider, useAuth } from "./auth/AuthProvider";
+import { roleHome } from "./lib/home";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { PublicLayout } from "./components/landing/PublicLayout";
 import { AppShell } from "./components/layout/AppShell";
@@ -39,7 +40,11 @@ import {
   MachineDetailPage,
   MachinesPage,
   MaintenanceHistoryPage,
-  ReliabilityAnalyticsPage,
+  AnalyticsOverviewPage,
+  AnalyticsFleetPage,
+  AnalyticsFaultsPage,
+  AnalyticsRiskPage,
+  AnalyticsModelPage,
   ReportsPage,
   SettingsPage,
   WorkOrdersPage,
@@ -85,6 +90,13 @@ const TERMS_ITEMS = [
   },
 ] as const;
 
+/** A signed-in visitor opens their own workspace instead of the public landing page. */
+function RootRoute() {
+  const { isAuthenticated, activeOrganization } = useAuth();
+  if (isAuthenticated) return <Navigate to={roleHome(activeOrganization?.role)} replace />;
+  return <LandingPage />;
+}
+
 export function App() {
   const [queryClient] = useState(createQueryClient);
 
@@ -94,7 +106,7 @@ export function App() {
         <AuthProvider>
           <Routes>
             <Route element={<PublicLayout />}>
-              <Route index element={<LandingPage />} />
+              <Route index element={<RootRoute />} />
               <Route path="docs" element={<DocumentationPage />} />
               <Route path="login" element={<LoginPage />} />
               <Route path="register" element={<RegisterPage />} />
@@ -153,13 +165,11 @@ export function App() {
               <Route path="knowledge" element={<ProtectedRoute requiredPermission="documents:read"><KnowledgeExplorerPage /></ProtectedRoute>} />
               <Route path="maintenance" element={<ProtectedRoute requiredPermission="machines:read"><MaintenanceHistoryPage /></ProtectedRoute>} />
               <Route path="reports" element={<ProtectedRoute requiredPermission="reports:read"><ReportsPage /></ProtectedRoute>} />
-              <Route path="analytics/reliability" element={<ProtectedRoute requiredPermission="reports:read"><ReliabilityAnalyticsPage /></ProtectedRoute>} />
-              <Route path="analytics/faults" element={<ProtectedRoute requiredPermission="reports:read"><ReliabilityAnalyticsPage initialTab="patterns" /></ProtectedRoute>} />
-              <Route path="analytics/risk" element={<ProtectedRoute requiredPermission="reports:read"><ReliabilityAnalyticsPage initialTab="risk" /></ProtectedRoute>} />
-              <Route path="analytics/model" element={<ProtectedRoute requiredPermission="reports:read"><ReliabilityAnalyticsPage initialTab="model" /></ProtectedRoute>} />
-              <Route path="analytics/signals" element={<ProtectedRoute requiredPermission="reports:read"><ReliabilityAnalyticsPage initialTab="features" /></ProtectedRoute>} />
-              <Route path="analytics/maintenance" element={<ProtectedRoute requiredPermission="reports:read"><ReliabilityAnalyticsPage initialTab="maintenance" /></ProtectedRoute>} />
-              <Route path="analytics/failure" element={<ProtectedRoute requiredPermission="reports:read"><ReliabilityAnalyticsPage initialTab="failure" /></ProtectedRoute>} />
+              <Route path="analytics" element={<ProtectedRoute requiredPermission="reports:read"><AnalyticsOverviewPage /></ProtectedRoute>} />
+              <Route path="analytics/fleet" element={<ProtectedRoute requiredPermission="reports:read"><AnalyticsFleetPage /></ProtectedRoute>} />
+              <Route path="analytics/faults" element={<ProtectedRoute requiredPermission="reports:read"><AnalyticsFaultsPage /></ProtectedRoute>} />
+              <Route path="analytics/risk" element={<ProtectedRoute requiredPermission="reports:read"><AnalyticsRiskPage /></ProtectedRoute>} />
+              <Route path="analytics/model" element={<ProtectedRoute requiredPermission="reports:read"><AnalyticsModelPage /></ProtectedRoute>} />
               <Route path="settings" element={<ProtectedRoute requiredPermission="settings:read"><SettingsPage /></ProtectedRoute>} />
               <Route
                 path="analytics/cache"

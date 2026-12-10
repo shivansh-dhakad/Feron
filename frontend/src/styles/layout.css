@@ -85,7 +85,9 @@
   animation: dock-pop 160ms var(--ease-out);
 }
 .dock-pop__head { display: grid; gap: var(--space-1); padding: var(--space-4); border-bottom: 1px solid var(--color-border); justify-items: start; }
-.dock-pop__head > span { color: var(--color-text-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.dock-pop__head > * { max-width: 100%; overflow-wrap: break-word; }
+.dock-pop__head > span { color: var(--color-text-muted); font-size: var(--text-sm); }
+.dock-pop__head .badge { white-space: normal; }
 .dock-pop__list { display: grid; padding: var(--space-1); }
 .dock-pop__item {
   display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 12px; border: 0; border-radius: 8px;

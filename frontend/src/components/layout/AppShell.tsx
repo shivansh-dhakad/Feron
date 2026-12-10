@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Activity,
   BarChart3,
@@ -68,13 +68,11 @@ const NAV_BY_ROLE: Record<Role, NavItem[]> = {
     { to: "/knowledge", label: "Knowledge Explorer", short: "Docs", icon: BookOpen, permission: "documents:read" },
   ],
   ANALYST: [
-    { to: "/analytics/reliability", label: "Reliability Overview", short: "Reliab.", icon: TrendingUp, permission: "reports:read" },
-    { to: "/analytics/faults", label: "Fault Analytics", short: "Faults", icon: BarChart3, permission: "reports:read" },
-    { to: "/analytics/risk", label: "Predictive Insights", short: "Risk", icon: Activity, permission: "reports:read" },
-    { to: "/analytics/model", label: "Model Performance", short: "Model", icon: Gauge, permission: "reports:read" },
-    { to: "/analytics/signals", label: "Signal Analysis", short: "Signals", icon: ChartNoAxesCombined, permission: "reports:read" },
-    { to: "/analytics/maintenance", label: "Maintenance Effectiveness", short: "Maint.", icon: Wrench, permission: "reports:read" },
-    { to: "/analytics/failure", label: "Failure Intelligence", short: "Failures", icon: ShieldAlert, permission: "reports:read" },
+    { to: "/analytics", label: "Overview", short: "Overview", icon: TrendingUp, permission: "reports:read" },
+    { to: "/analytics/fleet", label: "Fleet Explorer", short: "Fleet", icon: Boxes, permission: "reports:read" },
+    { to: "/analytics/faults", label: "Faults & Failures", short: "Faults", icon: BarChart3, permission: "reports:read" },
+    { to: "/analytics/risk", label: "Risk", short: "Risk", icon: Activity, permission: "reports:read" },
+    { to: "/analytics/model", label: "Model & Data Quality", short: "Model", icon: Gauge, permission: "reports:read" },
     { to: "/reports", label: "Reports & Exports", short: "Reports", icon: FileText, permission: "reports:read" },
   ],
   VIEWER: [
@@ -102,6 +100,16 @@ const PUBLIC_NAV: NavItem[] = [
   ...(import.meta.env.DEV ? [{ to: "/design-system", label: "Design system", short: "Design", icon: Palette }] : []),
 ];
 
+/** The most specific item that matches the path, so /admin/system marks System, not Overview. */
+function activeSection(items: readonly { to: string }[], pathname: string): string {
+  let best = "";
+  for (const item of items) {
+    const matches = item.to === "/" ? pathname === "/" : pathname === item.to || pathname.startsWith(`${item.to}/`);
+    if (matches && item.to.length > best.length) best = item.to;
+  }
+  return best;
+}
+
 function Brand({ to }: { to: string }) {
   return (
     <Link to={to} className="pub-brand dock__brand" aria-label="FERON home">
@@ -113,26 +121,28 @@ function Brand({ to }: { to: string }) {
 /** Full navigation, used inside the mobile drawer. */
 function Nav({ onNavigate, authenticated, label }: { onNavigate?: () => void; authenticated: boolean; label: string }) {
   const { activeOrganization, hasPermission } = useAuth();
+  const { pathname } = useLocation();
   const role = (activeOrganization?.role ?? "VIEWER") as Role;
   const primary = authenticated ? allowedNav(NAV_BY_ROLE[role], hasPermission) : PUBLIC_NAV;
   const account = authenticated ? allowedNav(ACCOUNT_NAV, hasPermission) : [];
+  const active = activeSection([...primary, ...account], pathname);
   return (
     <nav className="nav" aria-label={label}>
       {authenticated ? <p className="nav__section-label">{role === "ANALYST" ? "Analytics" : role === "ADMIN" ? "Administration" : "Workspace"}</p> : null}
       {primary.map(({ to, label: text, icon: Icon }) => (
-        <NavLink key={to} to={to} end={to === "/"} className="nav__link" onClick={onNavigate}>
+        <Link key={to} to={to} className="nav__link" aria-current={to === active ? "page" : undefined} onClick={onNavigate}>
           <Icon size={18} aria-hidden="true" />
           <span>{text}</span>
-        </NavLink>
+        </Link>
       ))}
       {account.length ? (
         <>
           <p className="nav__section-label">Account</p>
           {account.map(({ to, label: text, icon: Icon }) => (
-            <NavLink key={to} to={to} className="nav__link" onClick={onNavigate}>
+            <Link key={to} to={to} className="nav__link" aria-current={to === active ? "page" : undefined} onClick={onNavigate}>
               <Icon size={18} aria-hidden="true" />
               <span>{text}</span>
-            </NavLink>
+            </Link>
           ))}
         </>
       ) : null}
@@ -323,8 +333,7 @@ export function AppShell() {
   const primary = isAuthenticated ? allowedNav(NAV_BY_ROLE[role], hasPermission) : PUBLIC_NAV;
   const accountNav = isAuthenticated ? allowedNav(ACCOUNT_NAV, hasPermission) : [];
   const searchItems = useMemo(() => [...primary, ...accountNav], [primary, accountNav]);
-  const activePrimary =
-    primary.find((item) => (item.to === "/" ? pathname === "/" : pathname === item.to || pathname.startsWith(`${item.to}/`)))?.to ?? "";
+  const activePrimary = activeSection(primary, pathname);
   const primaryTabs = primary.map(({ to, label: text, short, icon: Icon }) => ({
     to,
     label: short ?? text,
