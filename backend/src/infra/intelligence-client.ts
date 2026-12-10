@@ -50,6 +50,11 @@ const RagIngestResultSchema = z.object({
   error: z.string().nullable().optional(),
 });
 
+const RagDeleteResultSchema = z.object({
+  documentId: z.string(),
+  deletedChunks: z.number().int().nonnegative(),
+});
+
 /** Bounded HTTP client for liveness and authenticated investigation calls to the Python service. */
 export class IntelligenceClient {
   constructor(
@@ -156,6 +161,22 @@ export class IntelligenceClient {
     return parsed.data.data;
   }
 
+  async deleteDocument(documentId: string, organizationId: string): Promise<z.infer<typeof RagDeleteResultSchema>> {
+    const query = new URLSearchParams({ organization_id: organizationId });
+    const body = await this.internalRequest(
+      "DELETE",
+      `/api/v1/rag/documents/${encodeURIComponent(documentId)}?${query.toString()}`,
+      undefined,
+      {},
+      this.timeoutMs,
+    );
+    const parsed = z.object({ success: z.literal(true), data: RagDeleteResultSchema }).safeParse(body);
+    if (!parsed.success) {
+      throw new AppError("UPSTREAM_UNAVAILABLE", "Intelligence service returned an invalid deletion result");
+    }
+    return parsed.data.data;
+  }
+
   private async internalJsonPost(path: string, payload: Record<string, unknown>, timeoutMs = this.timeoutMs): Promise<unknown> {
     return this.internalPost(
       path,
@@ -171,6 +192,16 @@ export class IntelligenceClient {
     headers: Record<string, string> = {},
     timeoutMs = this.timeoutMs,
   ): Promise<unknown> {
+    return this.internalRequest("POST", path, body, headers, timeoutMs);
+  }
+
+  private async internalRequest(
+    method: "POST" | "DELETE",
+    path: string,
+    body: string | FormData | undefined,
+    headers: Record<string, string> = {},
+    timeoutMs = this.timeoutMs,
+  ): Promise<unknown> {
     if (!this.internalToken) {
       throw new AppError("UPSTREAM_UNAVAILABLE", "Intelligence service authentication is not configured");
     }
@@ -178,7 +209,7 @@ export class IntelligenceClient {
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetch(`${this.baseUrl}${path}`, {
-        method: "POST",
+        method,
         headers: { ...headers, "x-feron-internal-token": this.internalToken },
         body,
         signal: controller.signal,

@@ -47,7 +47,7 @@ export interface CoreAppDeps {
   prisma: PrismaClient;
   redis?: Redis;
   intelligence?: Pick<IntelligenceClient, "investigate"> &
-    Partial<Pick<IntelligenceClient, "predict" | "searchDocuments" | "ingestDocument">>;
+    Partial<Pick<IntelligenceClient, "predict" | "searchDocuments" | "ingestDocument" | "deleteDocument">>;
 }
 
 export interface AppDeps {

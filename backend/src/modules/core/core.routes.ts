@@ -12,6 +12,7 @@ import type { Redis } from "ioredis";
 import { RedisCacheService } from "../../infra/cache.js";
 import { analyticsRoutes } from "../analytics/analytics.routes.js";
 import { reliabilityRoutes } from "../analytics/reliability.routes.js";
+import { savedViewsRoutes } from "../analytics/saved-views.routes.js";
 
 const Id = z.string().uuid();
 const Page = z.object({ page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(25), sort: z.enum(["createdAt", "updatedAt", "name", "title"]).default("createdAt"), order: z.enum(["asc", "desc"]).default("desc") });
@@ -84,7 +85,7 @@ function machineCacheScope(res: Response): string {
 }
 
 /** Phase 4 resource routes. Every operation starts with the authenticated active organization. */
-export function coreRoutes(prisma: PrismaClient, repo: AuthRepository, requireAuth: RequestHandler, csrf: RequestHandler, intelligence?: Pick<IntelligenceClient, "investigate"> & Partial<Pick<IntelligenceClient, "predict" | "searchDocuments" | "ingestDocument">>, redis?: Redis, cache?: RedisCacheService): Router {
+export function coreRoutes(prisma: PrismaClient, repo: AuthRepository, requireAuth: RequestHandler, csrf: RequestHandler, intelligence?: Pick<IntelligenceClient, "investigate"> & Partial<Pick<IntelligenceClient, "predict" | "searchDocuments" | "ingestDocument" | "deleteDocument">>, redis?: Redis, cache?: RedisCacheService): Router {
   const r = Router(); r.use(requireAuth);
   const ingestDocument = intelligence && intelligence.ingestDocument
     ? intelligence.ingestDocument.bind(intelligence)
@@ -95,7 +96,11 @@ export function coreRoutes(prisma: PrismaClient, repo: AuthRepository, requireAu
   const predict = intelligence && intelligence.predict
     ? intelligence.predict.bind(intelligence)
     : undefined;
+  const deleteDocument = intelligence && intelligence.deleteDocument
+    ? intelligence.deleteDocument.bind(intelligence)
+    : undefined;
   r.use("/analytics", reliabilityRoutes(prisma, repo));
+  r.use("/saved-views", savedViewsRoutes(prisma, repo, csrf));
   r.use("/analytics", analyticsRoutes(redis, repo, cache));
   r.get("/machines", requirePermission("machines:read", repo), asyncHandler(async (req, res) => { const s = scope(res), p = pagination(req); const filter = z.object({ category: z.enum(["ELECTRIC_MOTOR", "ROLLING_BEARING", "OTHER"]).optional(), archived: z.enum(["true", "false"]).optional(), search: z.string().max(160).optional() }).parse(req.query); const where = { organizationId: s.organizationId, ...(filter.category ? { category: filter.category } : {}), ...(filter.archived === "true" ? { archivedAt: { not: null } } : filter.archived === "false" ? { archivedAt: null } : {}), ...(filter.search ? { name: { contains: filter.search, mode: "insensitive" as const } } : {}) }; const [items, total] = await Promise.all([prisma.machine.findMany({ where, skip: p.skip, take: p.take, orderBy: { [p.sort === "title" ? "name" : p.sort]: p.order } }), prisma.machine.count({ where })]); sendSuccess(res, { items, page: p.page, pageSize: p.pageSize, total }); }));
   r.post("/machines", csrf, requirePermission("machines:write", repo), asyncHandler(async (req, res) => { const s = scope(res); const created = await prisma.machine.create({ data: { ...body(MachineInput, req), organizationId: s.organizationId } }); await cache?.invalidate("machine_metadata", s.organizationId); sendSuccess(res, created, 201); }));
@@ -172,7 +177,21 @@ export function coreRoutes(prisma: PrismaClient, repo: AuthRepository, requireAu
   r.get("/documents/:id", requirePermission("documents:read", repo), asyncHandler(async (req, res) => { const s = scope(res); const document = await prisma.document.findFirst({ where: { id: id(req), organizationId: s.organizationId }, include: { chunks: { orderBy: { chunkIndex: "asc" } } } }); if (!document) throw new AppError("NOT_FOUND", "Document not found"); sendSuccess(res, document); }));
   r.patch("/documents/:id", csrf, requirePermission("documents:write", repo), asyncHandler(async (req, res) => { const s = scope(res), documentId = id(req); const found = await prisma.document.findFirst({ where: { id: documentId, organizationId: s.organizationId } }); if (!found) throw new AppError("NOT_FOUND", "Document not found"); sendSuccess(res, await prisma.document.update({ where: { id: documentId }, data: body(DocumentInput.partial(), req) })); }));
   r.patch("/documents/:id/ingestion", csrf, requirePermission("documents:write", repo), asyncHandler(async (req, res) => { const s = scope(res), documentId = id(req), status = z.object({ status: z.enum(["PENDING", "PROCESSING", "READY", "FAILED"]) }).parse(req.body).status; const found = await prisma.document.findFirst({ where: { id: documentId, organizationId: s.organizationId } }); if (!found) throw new AppError("NOT_FOUND", "Document not found"); sendSuccess(res, await prisma.document.update({ where: { id: documentId }, data: { ingestionStatus: status } })); }));
-  r.delete("/documents/:id", csrf, requirePermission("documents:delete", repo), asyncHandler(async (req, res) => { const s = scope(res), documentId = id(req); const found = await prisma.document.findFirst({ where: { id: documentId, organizationId: s.organizationId } }); if (!found) throw new AppError("NOT_FOUND", "Document not found"); await prisma.document.delete({ where: { id: documentId } }); sendSuccess(res, { id: documentId }); }));
+  r.delete("/documents/:id", csrf, requirePermission("documents:delete", repo), asyncHandler(async (req, res) => {
+    const s = scope(res), documentId = id(req);
+    const found = await prisma.document.findFirst({ where: { id: documentId, organizationId: s.organizationId } });
+    if (!found) throw new AppError("NOT_FOUND", "Document not found");
+    const ragDocumentId = found.storageKey?.startsWith("rag:") ? found.storageKey.slice(4) : null;
+    if (ragDocumentId && deleteDocument) {
+      // Versions created from a duplicate checksum share one RAG document. Keep its vectors while a copy remains.
+      const sharedCopies = await prisma.document.count({
+        where: { organizationId: s.organizationId, storageKey: found.storageKey, id: { not: documentId } },
+      });
+      if (sharedCopies === 0) await deleteDocument(ragDocumentId, s.organizationId);
+    }
+    await prisma.document.delete({ where: { id: documentId } });
+    sendSuccess(res, { id: documentId });
+  }));
 
   r.get("/investigations", requirePermission("investigations:read", repo), asyncHandler(async (req, res) => { const s = scope(res), p = pagination(req); const where = { organizationId: s.organizationId, ...(req.query["machineId"] ? { machineId: Id.parse(req.query["machineId"]) } : {}) }; const [items, total] = await Promise.all([prisma.investigation.findMany({ where, skip: p.skip, take: p.take, orderBy: { updatedAt: p.order } }), prisma.investigation.count({ where })]); sendSuccess(res, { items, page: p.page, pageSize: p.pageSize, total }); }));
   r.post("/investigations", csrf, requirePermission("investigations:create", repo), asyncHandler(async (req, res) => { const s = scope(res), input = body(InvestigationInput, req); await scopedMachine(prisma, s.organizationId, input.machineId); if (input.diagnosticId && !await prisma.diagnostic.findFirst({ where: { id: input.diagnosticId, organizationId: s.organizationId } })) throw new AppError("NOT_FOUND", "Diagnostic not found"); sendSuccess(res, await prisma.investigation.create({ data: { ...input, organizationId: s.organizationId, createdById: s.userId } }), 201); }));

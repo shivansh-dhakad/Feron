@@ -33,6 +33,8 @@ function machinePrisma() {
       findMany: async ({ where }: any) => documents.filter((item) => item.organizationId === where.organizationId),
       findFirst: async ({ where }: any) => documents.find((item) => item.id === where.id && item.organizationId === where.organizationId) ?? null,
       update: async ({ where, data }: any) => { const row = documents.find((item) => item.id === where.id)!; Object.assign(row, data); return row; },
+      count: async ({ where }: any) => documents.filter((item) => item.organizationId === where.organizationId && item.storageKey === where.storageKey && item.id !== where.id?.not).length,
+      delete: async ({ where }: any) => { const index = documents.findIndex((item) => item.id === where.id); const [row] = documents.splice(index, 1); return row; },
     },
     diagnostic: {
       create: async ({ data }: any) => { const row = { createdAt: new Date(), ...data }; diagnostics.push(row); return row; },
@@ -212,6 +214,34 @@ describe("core machine API integration", () => {
       .send({ query: "service interval" });
     expect(search.status).toBe(200);
     expect(searchOrg).toBe(organizationId);
+  });
+
+  it("deletes the document vectors before removing the document row", async () => {
+    const removedVectors: Array<[string, string]> = [];
+    const intelligence = {
+      investigate: async () => { throw new Error("Investigation should not be called"); },
+      ingestDocument: async () => ({ documentId: "rag-document-1", status: "READY" as const, checksum: "abc123", revision: "1", chunks: 2 }),
+      deleteDocument: async (documentId: string, organizationId: string) => {
+        removedVectors.push([documentId, organizationId]);
+        return { documentId, deletedChunks: 2 };
+      },
+    };
+    const { agent, csrf } = await signedInApp(intelligence);
+    const upload = await agent.post("/api/v1/documents/ingest")
+      .set("x-csrf-token", csrf)
+      .set("content-type", "application/octet-stream")
+      .set("x-document-title", encodeURIComponent("Service manual"))
+      .set("x-document-type", encodeURIComponent("Manual"))
+      .set("x-file-name", encodeURIComponent("service.txt"))
+      .set("x-file-content-type", "text/csv")
+      .send(Buffer.from("service data"));
+    expect(upload.status).toBe(201);
+
+    const deleted = await agent.delete(`/api/v1/documents/${upload.body.data.id}`).set("x-csrf-token", csrf);
+
+    expect(deleted.status).toBe(200);
+    expect(removedVectors).toEqual([["rag-document-1", upload.body.data.organizationId]]);
+    expect((await agent.get("/api/v1/documents?page=1&pageSize=100")).body.data.items).toHaveLength(0);
   });
 
   it("persists repair outcomes and closes completed maintenance cases", async () => {

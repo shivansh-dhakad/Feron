@@ -174,6 +174,49 @@ function weeklyFlagSeries(diagnostics: DiagnosticRow[], weeks: number) {
   return series;
 }
 
+function summarizeKpis(
+  machines: MachineRow[],
+  allMachines: MachineRow[],
+  diagnostics: DiagnosticRow[],
+  cases: CaseRow[],
+) {
+  const completed = diagnostics.filter((item) => item.status === "COMPLETED");
+  const flagged = completed.filter(isFlagged);
+  const healthy = completed.filter((item) => item.faultClass === "healthy");
+  const assessedMachineIds = new Set(completed.map((item) => item.machineId));
+  const flaggedMachineIds = new Set(flagged.map((item) => item.machineId));
+  const caseMachineIds = new Set(cases.map((item) => item.machineId));
+  const resolutionHours = cases
+    .filter((item) => item.occurredAt && item.resolvedAt)
+    .map((item) => (item.resolvedAt!.getTime() - item.occurredAt!.getTime()) / 3_600_000)
+    .filter((hours) => hours >= 0);
+  const resolvedCases = cases.filter((item) => item.status === "RESOLVED" || item.status === "CLOSED").length;
+  return {
+    machines: {
+      total: allMachines.length,
+      inScope: machines.length,
+      assessed: assessedMachineIds.size,
+      withFlag: flaggedMachineIds.size,
+      withCase: caseMachineIds.size,
+    },
+    diagnostics: {
+      total: diagnostics.length,
+      completed: completed.length,
+      flagged: flagged.length,
+      healthy: healthy.length,
+      flaggedRate: completed.length ? round((flagged.length / completed.length) * 100) : 0,
+      machinesWithFlagRate: assessedMachineIds.size ? round((flaggedMachineIds.size / assessedMachineIds.size) * 100) : 0,
+    },
+    cases: {
+      total: cases.length,
+      open: cases.filter((item) => item.status === "OPEN").length,
+      resolved: resolvedCases,
+      mttrHours: resolutionHours.length ? round(mean(resolutionHours)) : null,
+      medianResolutionHours: resolutionHours.length ? round(median(resolutionHours)) : null,
+    },
+  };
+}
+
 async function loadData(prisma: PrismaClient, organizationId: string, filters: Filters) {
   const to = filters.to ?? new Date();
   const from = filters.from ?? new Date(to.getTime() - 180 * DAY_MS);
@@ -236,6 +279,14 @@ export function reliabilityRoutes(prisma: PrismaClient, repo: AuthRepository): R
       const filters = Query.parse(req.query);
       const organizationId = getAuthContext(res).auth.activeOrganization.organizationId;
       const { to, from, allMachines, machines, diagnostics, cases } = await loadData(prisma, organizationId, filters);
+      const duration = to.getTime() - from.getTime();
+      const previousFilters: Filters = {
+        ...filters,
+        from: new Date(from.getTime() - duration),
+        to: new Date(from.getTime()),
+      };
+      const previous = await loadData(prisma, organizationId, previousFilters);
+      const previousPeriod = summarizeKpis(previous.machines, previous.allMachines, previous.diagnostics, previous.cases);
 
       const machineById = new Map(machines.map((machine) => [machine.id, machine]));
       const allMachineById = new Map(allMachines.map((machine) => [machine.id, machine]));
@@ -531,6 +582,7 @@ export function reliabilityRoutes(prisma: PrismaClient, repo: AuthRepository): R
       const data = {
         generatedAt: new Date().toISOString(),
         period: { from: from.toISOString(), to: to.toISOString(), days: periodDays },
+        previousPeriod,
         filters: {
           machineId: filters.machineId ?? null,
           line: filters.line ?? null,
