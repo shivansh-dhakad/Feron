@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { Activity, AlertTriangle, ClipboardList, Gauge, RefreshCw, ShieldCheck, Wrench } from "lucide-react";
+import { useMemo, useState } from "react";
+import { AlertTriangle, RefreshCw, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer as ChartContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useAuth } from "../auth/AuthProvider";
@@ -30,6 +30,8 @@ const CONDITION_COLORS = [
   { key: "notAssessed", label: "Not assessed", color: "var(--color-border-strong)" },
 ] as const;
 
+type DetailTab = "lines" | "activity" | "ai";
+
 export function AdminOverviewPage() {
   const { activeOrganization } = useAuth();
   const workspace = useAdminWorkspace();
@@ -58,7 +60,6 @@ export function AdminOverviewPage() {
   const team = useMemo(() => teamRows(members, machines, cases, logs), [members, machines, cases, logs]);
   const models = useMemo(() => modelStats(diagnostics), [diagnostics]);
 
-  /** Assets whose latest completed diagnostic was flagged, highest criticality first. */
   const criticalAssets = useMemo(
     () =>
       machines
@@ -77,14 +78,16 @@ export function AdminOverviewPage() {
     color: condition.color,
   }));
 
+  const [detailTab, setDetailTab] = useState<DetailTab>("lines");
+
   if (workspace.isPending) {
     return (
-      <ResponsiveContainer size="wide">
+      <ResponsiveContainer size="wide" className="admin-board">
         <PageHeader eyebrow="Administration" title="Factory operations command center" description="Loading live organization records." />
         <div aria-busy="true">
           <LoadingIndicator label="Loading plant operations" />
           <div className="admin-kpis" style={{ marginTop: "var(--space-4)" }}>
-            {[0, 1, 2, 3].map((i) => (
+            {[0, 1, 2, 3, 4, 5].map((i) => (
               <Skeleton key={i} height="6rem" />
             ))}
           </div>
@@ -94,7 +97,7 @@ export function AdminOverviewPage() {
   }
 
   return (
-    <ResponsiveContainer size="wide">
+    <ResponsiveContainer size="wide" className="admin-board">
       <PageHeader
         eyebrow={activeOrganization?.organizationName ?? "Administration"}
         title="Factory operations command center"
@@ -155,301 +158,241 @@ export function AdminOverviewPage() {
           </article>
         </section>
 
-        <div className="grid grid--2">
-          <Card title="Asset health distribution">
-            {metrics.total ? (
-              <div className="stack">
-                <div className="workspace-chart">
-                  <ChartContainer width="100%" height="100%">
-                    <BarChart
-                      layout="vertical"
-                      data={distribution}
-                      margin={{ top: 4, right: 16, bottom: 4, left: 8 }}
-                    >
-                      <CartesianGrid stroke="var(--color-border)" horizontal={false} />
-                      <XAxis type="number" allowDecimals={false} tick={{ fill: "var(--color-text-muted)", fontSize: 11 }} />
-                      <YAxis
-                        type="category"
-                        dataKey="label"
-                        width={136}
-                        tick={{ fill: "var(--color-text-muted)", fontSize: 12 }}
-                      />
-                      <Tooltip
-                        cursor={{ fill: "var(--color-bg)" }}
-                        contentStyle={{
-                          background: "var(--color-surface)",
-                          border: "1px solid var(--color-border-strong)",
-                          borderRadius: 8,
-                        }}
-                      />
-                      <Bar dataKey="count" name="Assets" radius={[0, 4, 4, 0]}>
-                        {distribution.map((entry) => (
-                          <Cell key={entry.label} fill={entry.color} />
-                        ))}
-                      </Bar>
-                    </BarChart>
-                  </ChartContainer>
+        <section className="admin-overview-grid">
+          <Card title="Critical alerts & unresolved issues" headerAction={<span className="font-mono text-sm text-muted tabular-nums">{criticalAssets.length + overdueOrders.length + awaitingReview.length} items</span>}>
+              {criticalAssets.length || overdueOrders.length || awaitingReview.length ? (
+                <div className="stack">
+                  <ul className="dash-list">
+                    {criticalAssets.map((machine) => (
+                      <li key={machine.id}>
+                        <Link to={`/machines/${machine.id}`} className="dash-list__row">
+                          <span className="dash-list__main">
+                            <strong>{machine.name}</strong>
+                            <small>Criticality {machine.criticality ?? "—"}/5 · {assetProfile(machine).department || "No department"}</small>
+                          </span>
+                          <Badge tone="warning">Flagged</Badge>
+                        </Link>
+                      </li>
+                    ))}
+                    {overdueOrders.slice(0, 3).map((order) => (
+                      <li key={order.id}>
+                        <Link to="/admin/work-orders" className="dash-list__row">
+                          <span className="dash-list__main">
+                            <strong>{order.title}</strong>
+                            <small>{order.machineName} · {Math.floor(order.ageDays)} days open</small>
+                          </span>
+                          <Badge tone="danger">Overdue</Badge>
+                        </Link>
+                      </li>
+                    ))}
+                    {awaitingReview.slice(0, 2).map((item) => (
+                      <li key={item.id}>
+                        <Link to="/investigations" className="dash-list__row">
+                          <span className="dash-list__main">
+                            <strong>{item.title}</strong>
+                            <small>Investigation awaiting review</small>
+                          </span>
+                          <Badge tone="info">Review</Badge>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  {overdueOrders.length ? (
+                    <p className="workspace-muted">
+                      {overdueOrders.length} work {overdueOrders.length === 1 ? "order is" : "orders are"} past the {Math.floor(OVERDUE_DAYS)}-day response window.
+                    </p>
+                  ) : null}
                 </div>
-                <ul className="dash-legend">
-                  {distribution.map((entry) => (
-                    <li key={entry.label}>
-                      <span className="dash-legend__dot" style={{ background: entry.color }} aria-hidden="true" />
-                      {entry.label}
-                      <strong>{entry.count}</strong>
-                    </li>
-                  ))}
-                </ul>
-                <p className="workspace-muted">
-                  Based on each asset&rsquo;s latest completed diagnostic. A flagged asset needs an engineer&rsquo;s look; it is
-                  not a confirmed fault.
-                </p>
-              </div>
-            ) : (
-              <EmptyState
-                title="No assets registered"
-                description="Register the first machine to start measuring plant health."
-                action={<Link className="btn btn--secondary" to="/admin/assets">Open asset register</Link>}
-              />
-            )}
-          </Card>
-
-          <Card title="Critical alerts and unresolved issues">
-            {criticalAssets.length || overdueOrders.length || awaitingReview.length ? (
-              <div className="stack">
-                <ul className="dash-list">
-                  {criticalAssets.map((machine) => (
-                    <li key={machine.id}>
-                      <Link to={`/machines/${machine.id}`} className="dash-list__row">
-                        <span className="dash-list__main">
-                          <strong>{machine.name}</strong>
-                          <small>
-                            Criticality {machine.criticality ?? "—"}/5 · {assetProfile(machine).department || "No department"}
-                          </small>
-                        </span>
-                        <Badge tone="warning">Flagged</Badge>
-                      </Link>
-                    </li>
-                  ))}
-                  {overdueOrders.slice(0, 3).map((order) => (
-                    <li key={order.id}>
-                      <Link to="/admin/work-orders" className="dash-list__row">
-                        <span className="dash-list__main">
-                          <strong>{order.title}</strong>
-                          <small>{order.machineName} · {Math.floor(order.ageDays)} days open</small>
-                        </span>
-                        <Badge tone="danger">Overdue</Badge>
-                      </Link>
-                    </li>
-                  ))}
-                  {awaitingReview.slice(0, 2).map((item) => (
-                    <li key={item.id}>
-                      <Link to="/investigations" className="dash-list__row">
-                        <span className="dash-list__main">
-                          <strong>{item.title}</strong>
-                          <small>Investigation awaiting review</small>
-                        </span>
-                        <Badge tone="info">Review</Badge>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-                {overdueOrders.length ? (
-                  <p className="workspace-muted">
-                    {overdueOrders.length} work {overdueOrders.length === 1 ? "order is" : "orders are"} past the{" "}
-                    {Math.floor(OVERDUE_DAYS)}-day response window.
-                  </p>
-                ) : null}
-              </div>
-            ) : (
-              <EmptyState
-                icon={<ShieldCheck size={32} aria-hidden="true" />}
-                title="Nothing needs attention"
-                description="Flagged assets, overdue work orders and investigations awaiting review appear here."
-              />
-            )}
-          </Card>
-        </div>
-
-        <div className="grid grid--2">
-          <Card
-            title={`Maintenance activity · last 14 days`}
-            headerAction={
-              <Link className="workspace-text-link" to="/maintenance">
-                History
-              </Link>
-            }
-          >
-            {timeline.length ? (
-              <ol className="admin-timeline">
-                {timeline.map((item) => (
-                  <li key={item.id}>
-                    <time dateTime={item.at}>{formatDateTime(item.at).replace(",", "")}</time>
-                    <div>
-                      <strong>{item.title}</strong>
-                      <small>
-                        {item.detail} · <span className="admin-tag">{item.kind}</span>
-                      </small>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <EmptyState
-                title="No activity recorded"
-                description="Diagnostics, work orders, investigations and document uploads recorded in the last 14 days appear here."
-              />
-            )}
-          </Card>
-
-          <Card
-            title="Downtime trend"
-            headerAction={<Link className="workspace-text-link" to="/admin/performance">Performance</Link>}
-          >
-            {trend.some((bucket) => bucket.hours > 0) ? (
-              <div className="stack">
-                <div className="workspace-chart">
-                  <ChartContainer width="100%" height="100%">
-                    <BarChart data={trend} margin={{ top: 8, right: 8, bottom: 4, left: 0 }}>
-                      <CartesianGrid stroke="var(--color-border)" vertical={false} />
-                      <XAxis dataKey="label" tick={{ fill: "var(--color-text-muted)", fontSize: 11 }} />
-                      <YAxis width={40} tick={{ fill: "var(--color-text-muted)", fontSize: 11 }} />
-                      <Tooltip
-                        cursor={{ fill: "var(--color-bg)" }}
-                        contentStyle={{
-                          background: "var(--color-surface)",
-                          border: "1px solid var(--color-border-strong)",
-                          borderRadius: 8,
-                        }}
-                      />
-                      <Bar dataKey="hours" name="Downtime hours" fill="var(--color-accent)" radius={[4, 4, 0, 0]} />
-                    </BarChart>
-                  </ChartContainer>
-                </div>
-                <p className="workspace-muted">
-                  Weekly downtime booked from incident records, counted from incident start to recorded repair. Open incidents
-                  count to now.
-                </p>
-              </div>
-            ) : (
-              <EmptyState
-                title="No downtime booked"
-                description="Work orders with an incident date and repair time build this trend."
-              />
-            )}
-          </Card>
-        </div>
-
-        <Card
-          title="Machine health by production line"
-          headerAction={<Link className="workspace-text-link" to="/admin/assets">Asset register</Link>}
-        >
-          {areas.length ? (
-            <div className="admin-meter">
-              {areas.map((row) => (
-                <div className="admin-meter__row" key={row.area}>
-                  <span>{row.area}</span>
-                  <span className="admin-meter__track">
-                    <span
-                      className="admin-meter__fill--ok admin-meter__fill"
-                      style={{ width: `${row.total ? (row.healthy / row.total) * 100 : 0}%`, background: "var(--color-success)" }}
-                    />
-                  </span>
-                  <span className="admin-meter__value">
-                    {row.healthy}/{row.total} healthy
-                    {row.attention ? ` · ${row.attention} flagged` : ""}
-                  </span>
-                </div>
-              ))}
-              <p className="workspace-muted">
-                Lines and departments come from each asset&rsquo;s recorded metadata, falling back to its location. Unknown
-                areas are grouped as Unassigned.
-              </p>
-            </div>
-          ) : (
-            <EmptyState title="No areas recorded" description="Assign a production line or department in the asset register." />
-          )}
-        </Card>
-
-        <div className="grid grid--3">
-          <Card title="Admin activity" headerAction={<Gauge size={18} aria-hidden="true" />}>
-            {workspace.canViewAudit ? (
-              logs.length ? (
-                <ul className="workspace-record-list">
-                  {logs.slice(0, 6).map((log) => (
-                    <li key={log.id}>
-                      <div>
-                        <strong>{pretty(log.action)}</strong>
-                        <small>
-                          {memberById.get(log.userId ?? "")?.fullName ?? "System"} · {formatDateTime(log.createdAt)}
-                        </small>
-                      </div>
-                      <Badge tone={log.outcome === "success" ? "success" : log.outcome === "denied" ? "warning" : "danger"}>
-                        {log.outcome}
-                      </Badge>
-                    </li>
-                  ))}
-                </ul>
               ) : (
-                <EmptyState title="No audit events" description="Security and administration events appear here." />
-              )
-            ) : (
-              <p className="workspace-muted">
-                Administrator activity requires audit-log visibility, which is limited to the ADMIN role.
-              </p>
-            )}
-          </Card>
+                <EmptyState
+                  icon={<ShieldCheck size={32} aria-hidden="true" />}
+                  title="Nothing needs attention"
+                  description="Flagged assets, overdue work orders and investigations awaiting review appear here."
+                />
+              )}
+            </Card>
 
-          <Card title="Engineer workload" headerAction={<Wrench size={18} aria-hidden="true" />}>
-            {team.some((row) => row.assets || row.openOrders) ? (
-              <ul className="workspace-record-list">
-                {team
-                  .filter((row) => row.assets || row.openOrders)
-                  .sort((a, b) => b.openOrders - a.openOrders || b.assets - a.assets)
-                  .slice(0, 6)
-                  .map((row) => (
-                    <li key={row.membershipId}>
-                      <div>
-                        <strong>{row.fullName}</strong>
-                        <small>{row.role}</small>
+          <div className="admin-overview-right">
+            <Card title="Asset health distribution">
+              {metrics.total ? (
+                <div className="stack">
+                  <div className="workspace-chart">
+                    <ChartContainer width="100%" height="100%">
+                      <BarChart
+                        layout="vertical"
+                        data={distribution}
+                        margin={{ top: 4, right: 16, bottom: 4, left: 8 }}
+                      >
+                        <CartesianGrid stroke="var(--color-border)" horizontal={false} />
+                        <XAxis type="number" allowDecimals={false} tick={{ fill: "var(--color-text-muted)", fontSize: 11 }} />
+                        <YAxis type="category" dataKey="label" width={136} tick={{ fill: "var(--color-text-muted)", fontSize: 12 }} />
+                        <Tooltip
+                          cursor={{ fill: "var(--color-bg)" }}
+                          contentStyle={{
+                            background: "var(--color-surface)",
+                            border: "1px solid var(--color-border-strong)",
+                            borderRadius: 8,
+                          }}
+                        />
+                        <Bar dataKey="count" name="Assets" radius={[0, 4, 4, 0]}>
+                          {distribution.map((entry) => (
+                            <Cell key={entry.label} fill={entry.color} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ChartContainer>
+                  </div>
+                  <ul className="dash-legend">
+                    {distribution.map((entry) => (
+                      <li key={entry.label}>
+                        <span className="dash-legend__dot" style={{ background: entry.color }} aria-hidden="true" />
+                        {entry.label}
+                        <strong>{entry.count}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <EmptyState
+                  title="No assets registered"
+                  description="Register the first machine to start measuring plant health."
+                  action={<Link className="btn btn--secondary" to="/admin/assets">Open asset register</Link>}
+                />
+              )}
+            </Card>
+
+            <Card title="Command center details">
+              <div role="tablist" aria-label="Command center details" className="admin-tabs">
+                <button role="tab" aria-selected={detailTab === "lines"} className="admin-tab" onClick={() => setDetailTab("lines")}>By line</button>
+                <button role="tab" aria-selected={detailTab === "activity"} className="admin-tab" onClick={() => setDetailTab("activity")}>Activity</button>
+                <button role="tab" aria-selected={detailTab === "ai"} className="admin-tab" onClick={() => setDetailTab("ai")}>AI status</button>
+              </div>
+
+              {detailTab === "lines" ? (
+                <div className="stack" style={{ marginTop: "var(--space-3)" }}>
+                  {areas.length ? (
+                    <div className="admin-meter">
+                      {areas.map((row) => (
+                        <div className="admin-meter__row" key={row.area}>
+                          <span>{row.area}</span>
+                          <span className="admin-meter__track">
+                            <span className="admin-meter__fill" style={{ width: `${row.total ? (row.healthy / row.total) * 100 : 0}%`, background: "var(--color-success)" }} />
+                          </span>
+                          <span className="admin-meter__value">
+                            {row.healthy}/{row.total} healthy{row.attention ? ` · ${row.attention} flagged` : ""}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <EmptyState title="No areas recorded" description="Assign a production line or department in the asset register." />
+                  )}
+                </div>
+              ) : null}
+
+              {detailTab === "activity" ? (
+                <div className="stack" style={{ marginTop: "var(--space-3)" }}>
+                  {timeline.length ? (
+                    <ol className="admin-timeline">
+                      {timeline.map((item) => (
+                        <li key={item.id}>
+                          <time dateTime={item.at}>{formatDateTime(item.at).replace(",", "")}</time>
+                          <div>
+                            <strong>{item.title}</strong>
+                            <small>{item.detail} · <span className="admin-tag">{item.kind}</span></small>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <EmptyState title="No activity recorded" description="Diagnostics, work orders, investigations and document uploads recorded in the last 14 days appear here." />
+                  )}
+                  {trend.some((bucket) => bucket.hours > 0) ? (
+                    <div className="stack">
+                      <div className="workspace-chart">
+                        <ChartContainer width="100%" height="100%">
+                          <BarChart data={trend} margin={{ top: 8, right: 8, bottom: 4, left: 0 }}>
+                            <CartesianGrid stroke="var(--color-border)" vertical={false} />
+                            <XAxis dataKey="label" tick={{ fill: "var(--color-text-muted)", fontSize: 11 }} />
+                            <YAxis width={40} tick={{ fill: "var(--color-text-muted)", fontSize: 11 }} />
+                            <Tooltip
+                              cursor={{ fill: "var(--color-bg)" }}
+                              contentStyle={{
+                                background: "var(--color-surface)",
+                                border: "1px solid var(--color-border-strong)",
+                                borderRadius: 8,
+                              }}
+                            />
+                            <Bar dataKey="hours" name="Downtime hours" fill="var(--color-accent)" radius={[4, 4, 0, 0]} />
+                          </BarChart>
+                        </ChartContainer>
                       </div>
-                      <span>{row.assets} assets · {row.openOrders} open</span>
-                    </li>
-                  ))}
-              </ul>
-            ) : (
-              <EmptyState title="No assignments recorded" description="Assign a responsible engineer in the asset register." />
-            )}
-          </Card>
+                    </div>
+                  ) : null}
+                  {team.some((row) => row.assets || row.openOrders) ? (
+                    <ul className="workspace-record-list">
+                      {team
+                        .filter((row) => row.assets || row.openOrders)
+                        .sort((a, b) => b.openOrders - a.openOrders || b.assets - a.assets)
+                        .slice(0, 6)
+                        .map((row) => (
+                          <li key={row.membershipId}>
+                            <div>
+                              <strong>{row.fullName}</strong>
+                              <small>{row.role}</small>
+                            </div>
+                            <span>{row.assets} assets · {row.openOrders} open</span>
+                          </li>
+                        ))}
+                    </ul>
+                  ) : null}
+                </div>
+              ) : null}
 
-          <Card title="AI system status" headerAction={<Activity size={18} aria-hidden="true" />}>
-            <ul className="workspace-record-list">
-              <li>
-                <div>
-                  <strong>Fault model</strong>
-                  <small>{models.versions[0]?.version ?? "No model version recorded"}</small>
+              {detailTab === "ai" ? (
+                <div className="stack" style={{ marginTop: "var(--space-3)" }}>
+                  <ul className="workspace-record-list">
+                    <li>
+                      <div>
+                        <strong>Fault model</strong>
+                        <small>{models.versions[0]?.version ?? "No model version recorded"}</small>
+                      </div>
+                      <Badge tone={models.completed ? "success" : "neutral"}>{models.completed} runs</Badge>
+                    </li>
+                    <li>
+                      <div>
+                        <strong>Latest scored fault</strong>
+                        <small>{formatDateTime(models.latestRunAt)}</small>
+                      </div>
+                      <span>{models.latestFault ? pretty(models.latestFault) : "None"}</span>
+                    </li>
+                    <li>
+                      <div>
+                        <strong>Knowledge documents</strong>
+                        <small>Retrieval index</small>
+                      </div>
+                      <span>{documents.length} indexed</span>
+                    </li>
+                  </ul>
+                  <Link className="workspace-text-link" to="/admin/system">Open system health center</Link>
+                  {logs.length ? (
+                    <ul className="workspace-record-list">
+                      {logs.slice(0, 6).map((log) => (
+                        <li key={log.id}>
+                          <div>
+                            <strong>{pretty(log.action)}</strong>
+                            <small>{memberById.get(log.userId ?? "")?.fullName ?? "System"} · {formatDateTime(log.createdAt)}</small>
+                          </div>
+                          <Badge tone={log.outcome === "success" ? "success" : log.outcome === "denied" ? "warning" : "danger"}>{log.outcome}</Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </div>
-                <Badge tone={models.completed ? "success" : "neutral"}>{models.completed} runs</Badge>
-              </li>
-              <li>
-                <div>
-                  <strong>Latest scored fault</strong>
-                  <small>{formatDateTime(models.latestRunAt)}</small>
-                </div>
-                <span>{models.latestFault ? pretty(models.latestFault) : "None"}</span>
-              </li>
-              <li>
-                <div>
-                  <strong>Knowledge documents</strong>
-                  <small>Retrieval index</small>
-                </div>
-                <span>{documents.length} indexed</span>
-              </li>
-            </ul>
-            <Link className="workspace-text-link" to="/admin/system">
-              Open system health center
-            </Link>
-          </Card>
-        </div>
+              ) : null}
+            </Card>
+          </div>
+        </section>
 
         <p className="workspace-footnote">
           <AlertTriangle size={14} aria-hidden="true" />

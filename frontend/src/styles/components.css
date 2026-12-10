@@ -46,6 +46,7 @@ select.control option:checked { background: color-mix(in srgb, var(--color-accen
 
 /* ---------- Card ---------- */
 .card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-raised); }
+.card .card { background: color-mix(in srgb, var(--color-surface) 86%, #000000); }
 .card__header { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .card__title { font-size: var(--text-lg); }
 .card__body { padding: var(--space-4); }

@@ -129,7 +129,7 @@ export function AdminPerformancePage() {
   const mixMax = Math.max(...maintenanceMix.map((item) => item.count), 1);
 
   return (
-    <ResponsiveContainer size="wide">
+    <ResponsiveContainer size="wide" className="admin-board">
       <PageHeader
         eyebrow="Reports & operational performance"
         title="Plant performance"

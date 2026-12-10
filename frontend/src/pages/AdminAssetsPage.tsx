@@ -271,7 +271,7 @@ export function AdminAssetsPage() {
   }
 
   return (
-    <ResponsiveContainer size="wide">
+    <ResponsiveContainer size="wide" className="admin-board">
       <PageHeader
         eyebrow="Asset management"
         title="Asset register"
@@ -289,12 +289,24 @@ export function AdminAssetsPage() {
         {feedback ? <p className="workspace-success" role="status">{feedback}</p> : null}
         {error ? <p className="workspace-error" role="alert">{error}</p> : null}
 
-        <div className="workspace-summary-tiles">
-          <div className="workspace-summary-tile"><strong>{summary.total}</strong><span>Active assets</span></div>
-          <div className="workspace-summary-tile"><strong>{summary.critical}</strong><span>High / critical criticality</span></div>
-          <div className="workspace-summary-tile"><strong>{summary.unassigned}</strong><span>Without responsible engineer</span></div>
-          <div className="workspace-summary-tile"><strong>{summary.decommissioned}</strong><span>Decommissioned</span></div>
-        </div>
+        <section aria-label="Asset metrics" className="admin-kpis">
+          <article className="admin-kpi">
+            <p className="admin-kpi__label">Active assets</p>
+            <p className="admin-kpi__value">{summary.total}</p>
+          </article>
+          <article className="admin-kpi">
+            <p className="admin-kpi__label">High / critical</p>
+            <p className="admin-kpi__value">{summary.critical}</p>
+          </article>
+          <article className={`admin-kpi${summary.unassigned ? " is-warning" : ""}`}>
+            <p className="admin-kpi__label">Unassigned owner</p>
+            <p className="admin-kpi__value">{summary.unassigned}</p>
+          </article>
+          <article className="admin-kpi">
+            <p className="admin-kpi__label">Decommissioned</p>
+            <p className="admin-kpi__value">{summary.decommissioned}</p>
+          </article>
+        </section>
 
         {showForm ? (
           <Card title={editingId ? "Edit asset record" : "Register a new asset"}>
@@ -308,25 +320,27 @@ export function AdminAssetsPage() {
           </Card>
         ) : null}
 
-        <div className="admin-toolbar">
-          <label className="workspace-search" style={{ flex: "1 1 18rem" }}>
-            <Search size={17} aria-hidden="true" />
-            <span className="sr-only">Search assets</span>
-            <input
-              className="control"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search asset name, ID, location or area"
+        <Card title="Filters">
+          <div className="admin-toolbar">
+            <label className="workspace-search" style={{ flex: "2 1 14rem" }}>
+              <Search size={17} aria-hidden="true" />
+              <span className="sr-only">Search assets</span>
+              <input
+                className="control"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Asset name, ID, location, or area..."
+              />
+            </label>
+            <Select label="Area" value={areaFilter} options={areaOptions} onChange={(event) => setAreaFilter(event.target.value)} />
+            <Select
+              label="Lifecycle"
+              value={lifecycleFilter}
+              options={[{ value: "", label: "All statuses" }, ...LIFECYCLE_OPTIONS]}
+              onChange={(event) => setLifecycleFilter(event.target.value)}
             />
-          </label>
-          <Select label="Area" value={areaFilter} options={areaOptions} onChange={(event) => setAreaFilter(event.target.value)} />
-          <Select
-            label="Lifecycle"
-            value={lifecycleFilter}
-            options={[{ value: "", label: "All statuses" }, ...LIFECYCLE_OPTIONS]}
-            onChange={(event) => setLifecycleFilter(event.target.value)}
-          />
-        </div>
+          </div>
+        </Card>
 
         <Card title={`Asset records · ${filtered.length}`}>
           {workspace.machines.isPending ? (
@@ -418,6 +432,9 @@ export function AdminAssetsPage() {
                     </article>
                   );
                 })}
+              </div>
+              <div className="px-4 py-2 bg-surface-container-lowest border-t border-outline-variant">
+                <span className="text-sm text-muted tabular-nums">Showing {filtered.length} of {machines.length} asset records</span>
               </div>
             </>
           ) : (

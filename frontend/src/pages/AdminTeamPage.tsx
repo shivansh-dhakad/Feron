@@ -88,7 +88,7 @@ export function AdminTeamPage() {
   }
 
   return (
-    <ResponsiveContainer size="wide">
+    <ResponsiveContainer size="wide" className="admin-board">
       <PageHeader
         eyebrow="User & team management"
         title="Users and teams"
@@ -108,14 +108,13 @@ export function AdminTeamPage() {
 
         {canManage ? (
           <Card title="Invite a registered user" headerAction={<UserPlus size={18} aria-hidden="true" />}>
-            <form className="row" style={{ alignItems: "flex-end" }} onSubmit={(event) => void addMember(event)}>
+            <form className="row" style={{ alignItems: "flex-end", flexWrap: "nowrap" }} onSubmit={(event) => void addMember(event)}>
               <div style={{ flex: "1 1 16rem" }}>
                 <Input
                   label="User email"
                   type="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  hint="The person must already have a FERON account."
                   required
                 />
               </div>
@@ -124,24 +123,28 @@ export function AdminTeamPage() {
               </div>
               <Button type="submit" loading={adding}>Add member</Button>
             </form>
-            <p className="workspace-muted">{ROLE_NOTES[role]}</p>
+            <p className="workspace-muted">{ROLE_NOTES[role]} The person must already have a FERON account.</p>
           </Card>
         ) : null}
 
-        <div className="admin-toolbar">
-          <label className="workspace-search" style={{ flex: "1 1 18rem" }}>
-            <Search size={17} aria-hidden="true" />
-            <span className="sr-only">Search members</span>
-            <input
-              className="control"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search name, email or role"
-            />
-          </label>
-        </div>
-
-        <Card title={`Members · ${filtered.length}`} headerAction={<Users size={18} aria-hidden="true" />}>
+        <Card
+          title={`Members · ${filtered.length}`}
+          headerAction={
+            <div className="row" style={{ alignItems: "center", gap: "var(--space-2)", flexWrap: "nowrap" }}>
+              <label className="workspace-search" style={{ flex: "0 1 14rem", minWidth: "10rem" }}>
+                <Search size={17} aria-hidden="true" />
+                <span className="sr-only">Search members</span>
+                <input
+                  className="control"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search name, email or role"
+                />
+              </label>
+              <Users size={18} aria-hidden="true" />
+            </div>
+          }
+        >
           {workspace.members.isPending ? (
             <LoadingIndicator label="Loading organization members" />
           ) : filtered.length ? (

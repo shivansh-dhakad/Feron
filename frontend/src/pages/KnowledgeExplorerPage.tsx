@@ -3,10 +3,7 @@ import { BookOpen, Check, ClipboardList, Eye, FileSpreadsheet, FileText, FileUp,
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { z } from "zod";
 import { useAuth } from "../auth/AuthProvider";
-import { MechHeader, MechPanel } from "../components/engineer/Mech";
-import {
-  Badge, Button, EmptyState, ErrorState, HoldButton, Input, LoadingIndicator, ResponsiveContainer, Select,
-} from "../components/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, HoldButton, Input, LoadingIndicator, PageHeader, ResponsiveContainer, Select } from "../components/ui";
 import { ApiClientError, apiMutate } from "../lib/api";
 import { DocumentSchema, MachineSchema, getData, uploadData, type KnowledgeDocument } from "../lib/workspace";
 
@@ -274,20 +271,20 @@ export function KnowledgeExplorerPage() {
   const reviewScope = review ? scopeOf(review.doc) : null;
 
   return (
-    <ResponsiveContainer size="wide">
-      <MechHeader
-        eyebrow="Organization knowledge"
-        meta={`${query.data?.items.length ?? 0} documents indexed`}
+    <ResponsiveContainer size="wide" className="admin-board">
+      <PageHeader
+        eyebrow={`Organization knowledge · ${query.data?.items.length ?? 0} documents indexed`}
         title="Knowledge explorer"
         description="Search indexed manuals, maintenance procedures, and datasheets by equipment or bearing specification."
         actions={canWrite ? <Button leadingIcon={<FileUp size={16} aria-hidden="true" />} onClick={() => setShowUpload((open) => !open)}>{showUpload ? "Close upload" : "Upload document"}</Button> : undefined}
       />
-      <div className="mech-board">
+
+      <div className="stack">
         {notice ? <p className="workspace-success" role="status">{notice}</p> : null}
         {error ? <p className="workspace-error" role="alert">{error}</p> : null}
 
         {showUpload && canWrite ? (
-          <MechPanel title="Upload a knowledge document" subtitle="PDF, DOCX, CSV, or HTML. Content is indexed per revision for citation." actions={<FileUp size={18} aria-hidden="true" />}>
+          <Card title="Upload a knowledge document">
             <form className="stack" onSubmit={(event) => void uploadDocument(event)}>
               <div className="workspace-form-grid">
                 <Input label="Document title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={240} required />
@@ -306,21 +303,21 @@ export function KnowledgeExplorerPage() {
                 <Button variant="ghost" onClick={() => setShowUpload(false)}>Cancel</Button>
               </div>
             </form>
-          </MechPanel>
+          </Card>
         ) : null}
 
-        <MechPanel title="Search indexed content" subtitle="Search indexed manuals, maintenance procedures, and datasheets by equipment or bearing specification.">
-          <form className="mech-searchbar" onSubmit={(event) => void searchDocuments(event)}>
+        <Card title="Search indexed content">
+          <form className="search-inline" onSubmit={(event) => void searchDocuments(event)}>
             <Input label="Question or phrase" value={searchText} onChange={(event) => setSearchText(event.target.value)} placeholder="Search indexed content (e.g. bearing lubrication inspection interval)…" />
             <Button type="submit" loading={searching} disabled={searchText.trim().length < 3} leadingIcon={<Search size={16} aria-hidden="true" />}>Search</Button>
           </form>
-          <div className="mech-toolbar mech-toolbar--filters">
+          <div className="admin-toolbar" style={{ marginTop: "var(--space-3)" }}>
             <Select label="Document type" value={typeFilter} options={typeOptions} onChange={(event) => setTypeFilter(event.target.value)} />
             <Select label="Machine type" value={categoryFilter} options={[{ value: "", label: "All machine types" }, ...Object.entries(CATEGORY_LABELS).map(([value, label]) => ({ value, label }))]} onChange={(event) => setCategoryFilter(event.target.value)} />
             <Select label="Machine" value={machineFilter} options={[{ value: "", label: "All machines" }, ...machines.map((machine) => ({ value: machine.id, label: machine.name }))]} onChange={(event) => setMachineFilter(event.target.value)} />
           </div>
           {results ? (
-            <div className="stack workspace-search-results" aria-live="polite">
+            <div className="stack workspace-search-results" aria-live="polite" style={{ marginTop: "var(--space-3)" }}>
               {results.insufficientEvidence ? <p className="workspace-callout">No sufficiently relevant source was retrieved. Do not treat the absence of a match as proof.</p> : null}
               {results.results.map((result) => (
                 <article className="workspace-evidence-card" key={result.citation.chunkId}>
@@ -332,14 +329,10 @@ export function KnowledgeExplorerPage() {
               <p className="workspace-footnote">{results.trustBoundary}</p>
             </div>
           ) : null}
-        </MechPanel>
+        </Card>
 
-        <div className={review ? "mech-split" : undefined}>
-          <MechPanel
-            title={`Document library (${filteredDocs.length})`}
-            subtitle={<span className="mech-inline-stats"><span>All indexed &amp; ready</span></span>}
-            actions={<BookOpen size={18} aria-hidden="true" />}
-          >
+        <div className={review ? "kx-layout kx-layout--open" : "kx-layout"}>
+          <Card title={`Document library (${filteredDocs.length})`} headerAction={<BookOpen size={18} aria-hidden="true" />}>
             <label className="workspace-search">
               <Search size={16} aria-hidden="true" />
               <span className="sr-only">Search documents</span>
@@ -348,18 +341,23 @@ export function KnowledgeExplorerPage() {
             {query.isPending ? <LoadingIndicator label="Loading organization documents" /> : query.isError ? (
               <ErrorState title="Documents unavailable" description="Try again to load the document library." action={<Button variant="secondary" onClick={() => void query.refetch()}>Retry</Button>} />
             ) : filteredDocs.length ? (
-              <div className="mech-cards mech-cards--three">
+              <div className="kx-grid" style={{ marginTop: "var(--space-3)" }}>
                 {filteredDocs.map((doc) => {
                   const scope = scopeOf(doc);
                   return (
-                    <article className={`mech-card${review?.doc.id === doc.id ? " is-active" : ""}`} key={doc.id}>
-                      <div className="mech-card__head">
-                        <span className="mech-eyebrow">{typeIcon(doc.documentType)} {doc.documentType}</span>
+                    <article className={`kx-card${review?.doc.id === doc.id ? " is-selected" : ""}`} key={doc.id}>
+                      <div className="kx-card__head">
+                        <span className="kx-card__icon">{typeIcon(doc.documentType)}</span>
+                        <div>
+                          <h3 className="kx-card__title">{doc.title}</h3>
+                          <p className="kx-card__meta">{scopeLabel(scope)} · Rev {doc.version} · {doc.createdAt ? new Date(doc.createdAt).toLocaleDateString() : "Date unavailable"}</p>
+                        </div>
+                      </div>
+                      <div className="kx-card__tags">
+                        <span className="admin-tag">{doc.documentType}</span>
                         <Badge tone={doc.ingestionStatus === "READY" ? "success" : doc.ingestionStatus === "FAILED" ? "danger" : "warning"}>{doc.ingestionStatus}</Badge>
                       </div>
-                      <h3 className="mech-card__title">{doc.title}</h3>
-                      <p className="mech-card__meta">{scopeLabel(scope)} · Rev {doc.version} · {doc.createdAt ? new Date(doc.createdAt).toLocaleDateString() : "Date unavailable"}</p>
-                      <div className="mech-card__actions">
+                      <div className="kx-card__actions" style={{ flexWrap: "nowrap" }}>
                         <Button size="sm" variant="secondary" leadingIcon={<Eye size={14} aria-hidden="true" />} onClick={() => void openReview(doc)}>Review</Button>
                         {canDelete ? (
                           <HoldButton
@@ -367,8 +365,8 @@ export function KnowledgeExplorerPage() {
                             radius={8}
                             holdTime={1200}
                             resetAfter={600}
-                            backgroundColor="var(--color-surface)"
-                            textColor="var(--color-text)"
+                            backgroundColor="var(--color-danger-bg)"
+                            textColor="var(--color-danger)"
                             fillColor="var(--color-danger)"
                             fillTextColor="#ffffff"
                             icon={<Trash2 size={14} aria-hidden="true" />}
@@ -388,29 +386,31 @@ export function KnowledgeExplorerPage() {
             ) : (
               <EmptyState title={typeFilter || categoryFilter || machineFilter ? "No matching documents" : "No documents indexed"} description="Upload manuals, procedures and datasheets, and tag them to a machine or machine type." />
             )}
-          </MechPanel>
+          </Card>
 
           {review ? (
-            <MechPanel title="Document review" subtitle={review.doc.title} actions={<Button size="sm" variant="ghost" iconOnly aria-label="Close review" onClick={() => setReview(null)}><X size={16} aria-hidden="true" /></Button>}>
-              <div className="stack">
-                <div className="row">
-                  <Badge tone="neutral">{review.doc.documentType}</Badge>
-                  {reviewScope ? <Badge tone={reviewScope.kind === "machine" ? "info" : "neutral"}>{scopeLabel(reviewScope)}</Badge> : null}
-                  <Badge tone="neutral">Revision {review.doc.version}</Badge>
-                </div>
-                {review.loading ? <LoadingIndicator label="Loading document content" /> : review.error ? (
-                  <p className="workspace-error" role="alert">{review.error}</p>
-                ) : review.chunks.length ? (
-                  <div className="kx-chunks">
-                    {review.chunks.map((chunk) => (
-                      <div className="kx-chunk" key={chunk.key}><small>{chunk.label}</small><p>{chunk.text}</p></div>
-                    ))}
+            <div className="kx-review">
+              <Card title="Document review" headerAction={<Button size="sm" variant="ghost" onClick={() => setReview(null)}><X size={16} aria-hidden="true" /></Button>}>
+                <div className="stack">
+                  <div className="row">
+                    <Badge tone="neutral">{review.doc.documentType}</Badge>
+                    {reviewScope ? <Badge tone={reviewScope.kind === "machine" ? "info" : "neutral"}>{scopeLabel(reviewScope)}</Badge> : null}
+                    <Badge tone="neutral">Revision {review.doc.version}</Badge>
                   </div>
-                ) : (
-                  <EmptyState title="No indexed content" description="No indexed passages are available for this document revision." />
-                )}
-              </div>
-            </MechPanel>
+                  {review.loading ? <LoadingIndicator label="Loading document content" /> : review.error ? (
+                    <p className="workspace-error" role="alert">{review.error}</p>
+                  ) : review.chunks.length ? (
+                    <div className="kx-chunks">
+                      {review.chunks.map((chunk) => (
+                        <div className="kx-chunk" key={chunk.key}><small>{chunk.label}</small><p>{chunk.text}</p></div>
+                      ))}
+                    </div>
+                  ) : (
+                    <EmptyState title="No indexed content" description="No indexed passages are available for this document revision." />
+                  )}
+                </div>
+              </Card>
+            </div>
           ) : null}
         </div>
       </div>

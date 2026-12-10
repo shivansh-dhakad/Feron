@@ -151,7 +151,7 @@ export function AdminWorkOrdersPage() {
   }
 
   return (
-    <ResponsiveContainer size="wide">
+    <ResponsiveContainer size="wide" className="admin-board">
       <PageHeader
         eyebrow="Maintenance management"
         title="Work orders"
@@ -169,12 +169,24 @@ export function AdminWorkOrdersPage() {
         {feedback ? <p className="workspace-success" role="status">{feedback}</p> : null}
         {error ? <p className="workspace-error" role="alert">{error}</p> : null}
 
-        <div className="workspace-summary-tiles">
-          <div className="workspace-summary-tile"><strong>{counts.open}</strong><span>Open</span></div>
-          <div className="workspace-summary-tile"><strong>{counts.overdue}</strong><span>Overdue (&gt; {OVERDUE_DAYS} days)</span></div>
-          <div className="workspace-summary-tile"><strong>{counts.completed}</strong><span>Resolved or closed</span></div>
-          <div className="workspace-summary-tile"><strong>{counts.all}</strong><span>Total recorded</span></div>
-        </div>
+        <section aria-label="Work order metrics" className="admin-kpis">
+          <article className="admin-kpi">
+            <p className="admin-kpi__label">Open</p>
+            <p className="admin-kpi__value">{counts.open}</p>
+          </article>
+          <article className={`admin-kpi${counts.overdue ? " is-danger" : ""}`}>
+            <p className="admin-kpi__label">Overdue (&gt; {OVERDUE_DAYS} days)</p>
+            <p className="admin-kpi__value">{counts.overdue}</p>
+          </article>
+          <article className="admin-kpi">
+            <p className="admin-kpi__label">Resolved or closed</p>
+            <p className="admin-kpi__value">{counts.completed}</p>
+          </article>
+          <article className="admin-kpi">
+            <p className="admin-kpi__label">Total recorded</p>
+            <p className="admin-kpi__value">{counts.all}</p>
+          </article>
+        </section>
 
         {showForm && canWrite ? (
           <Card title="Create a work order">

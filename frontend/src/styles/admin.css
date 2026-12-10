@@ -1,3 +1,9 @@
+/* ---------- Admin tabs (reference layout) ---------- */
+.admin-tabs { display: flex; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-md); background: var(--color-bg); border: 1px solid var(--color-border); }
+.admin-tab { flex: 1; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); font-family: var(--font-label, var(--font-body)); font-size: var(--text-sm); font-weight: 600; color: var(--color-text-muted); background: transparent; border: 0; cursor: pointer; transition: background var(--duration-base) var(--ease), color var(--duration-base) var(--ease); white-space: nowrap; }
+.admin-tab:hover { color: var(--color-text); }
+.admin-tab[aria-selected="true"] { background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-raised); }
+
 /* ---------- Spacing tightening ---------- */
 .content { padding-block: var(--space-3) var(--space-5); }
 .container { padding-inline: var(--space-4); }
@@ -54,6 +60,13 @@ select.control:focus, .control:focus {
 .admin-kpi__label { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted); }
 .admin-kpi__value { font-family: var(--font-mono); font-size: var(--text-xl); font-variant-numeric: tabular-nums; }
 .admin-kpi__note { font-size: var(--text-sm); color: var(--color-text-muted); }
+.admin-overview-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-items: stretch; }
+.admin-overview-right { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, auto)); gap: var(--space-3); align-items: stretch; }
+@media (min-width: 1024px) {
+  .admin-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-overview-grid > .card { height: 100%; }
+  .admin-overview-right { height: 100%; }
+}
 .admin-meter { display: grid; gap: var(--space-3); }
 .admin-meter__row { display: grid; grid-template-columns: minmax(6rem, 12rem) minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); }
 .admin-meter__track { display: block; height: 0.6rem; overflow: hidden; border-radius: 999px; background: var(--color-border); }
@@ -105,3 +118,60 @@ select.control:focus, .control:focus {
 .kx-chunk p { font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
 .search-inline { display: flex; gap: var(--space-2); align-items: flex-end; }
 .search-inline > :first-child { flex: 1; }
+
+/* ---------- Fixed-height record scrollers for admin pages ----------
+   Long tables, document grids and audit timelines keep a fixed height and
+   scroll inside the card, so a long list does not stretch the page. */
+.admin-board .workspace-table-desktop,
+.admin-board .workspace-mobile-list,
+.admin-board .kx-grid,
+.admin-board .kx-chunks,
+.admin-board .admin-timeline,
+.admin-board .workspace-record-list {
+  max-height: 22rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+  padding-right: 2px;
+}
+.admin-board .workspace-table-desktop,
+.admin-board .workspace-mobile-list { max-height: 20rem; overflow-x: auto; }
+.admin-board .kx-grid { max-height: 26rem; }
+.admin-board .kx-chunks,
+.admin-board .workspace-record-list,
+.admin-board .admin-timeline { max-height: 18rem; }
+
+.admin-board .workspace-table-desktop::-webkit-scrollbar,
+.admin-board .workspace-mobile-list::-webkit-scrollbar,
+.admin-board .kx-grid::-webkit-scrollbar,
+.admin-board .kx-chunks::-webkit-scrollbar,
+.admin-board .admin-timeline::-webkit-scrollbar,
+.admin-board .workspace-record-list::-webkit-scrollbar {
+  width: 8px; height: 8px;
+}
+.admin-board .workspace-table-desktop::-webkit-scrollbar-track,
+.admin-board .workspace-mobile-list::-webkit-scrollbar-track,
+.admin-board .kx-grid::-webkit-scrollbar-track,
+.admin-board .kx-chunks::-webkit-scrollbar-track,
+.admin-board .admin-timeline::-webkit-scrollbar-track,
+.admin-board .workspace-record-list::-webkit-scrollbar-track {
+  background: transparent; border-radius: 4px;
+}
+.admin-board .workspace-table-desktop::-webkit-scrollbar-thumb,
+.admin-board .workspace-mobile-list::-webkit-scrollbar-thumb,
+.admin-board .kx-grid::-webkit-scrollbar-thumb,
+.admin-board .kx-chunks::-webkit-scrollbar-thumb,
+.admin-board .admin-timeline::-webkit-scrollbar-thumb,
+.admin-board .workspace-record-list::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong); border-radius: 4px;
+}
+.admin-board .workspace-table-desktop::-webkit-scrollbar-thumb:hover,
+.admin-board .workspace-mobile-list::-webkit-scrollbar-thumb:hover,
+.admin-board .kx-grid::-webkit-scrollbar-thumb:hover,
+.admin-board .kx-chunks::-webkit-scrollbar-thumb:hover,
+.admin-board .admin-timeline::-webkit-scrollbar-thumb:hover,
+.admin-board .workspace-record-list::-webkit-scrollbar-thumb:hover {
+  background: var(--color-accent);
+}
