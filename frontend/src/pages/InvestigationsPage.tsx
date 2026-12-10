@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { useAuth } from "../auth/AuthProvider";
 import { InvestigationReport } from "../components/engineer/EngineerPanels";
+import { MechHeader, MechPanel } from "../components/engineer/Mech";
 import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingIndicator, PageHeader, ResponsiveContainer, Select } from "../components/ui";
 import { ApiClientError, apiGet, apiMutate } from "../lib/api";
 import { OUTCOMES, buildReport, confidenceLabel, prettyFault } from "../lib/engineer";
@@ -192,28 +193,33 @@ export function InvestigationsPage() {
 
   return (
     <ResponsiveContainer size="wide">
-      <PageHeader eyebrow="Evidence-led reasoning" title="AI investigation" description="Ask a maintenance question, review retrieved evidence and hypotheses, then record engineer feedback." />
-      <div className="stack">
+      <MechHeader
+        eyebrow="Evidence-led reasoning"
+        meta="Ranked hypotheses · engineer review required"
+        title="AI investigation"
+        description="Synthesize diagnostic readings, repair history and manuals into ranked hypotheses for engineer review."
+      />
+      <div className="mech-board">
         {notice ? <p className="workspace-success" role="status">{notice}</p> : null}
         {error ? <p className="workspace-error" role="alert">{error}</p> : null}
-        <div className="grid grid--2">
-          <Card title="Start an investigation" headerAction={<Sparkles size={18} aria-hidden="true" />}>
+        <div className="mech-split mech-split--even">
+          <MechPanel title="Start an investigation" subtitle="Describe the symptom and the operating context." actions={<Sparkles size={18} aria-hidden="true" />}>
             {canCreate ? (
               <form className="stack" onSubmit={(event) => void runInvestigation(event)}>
                 {machinesQuery.isPending ? <LoadingIndicator label="Loading machines" /> : machinesQuery.isError ? <ErrorState title="Machine list unavailable" description="Retry to load machines." action={<Button variant="secondary" onClick={() => void machinesQuery.refetch()}>Retry</Button>} /> : <>
                   <Select label="Machine" placeholder="Select a machine" value={machineId} options={machineOptions} onChange={(event) => setMachineId(event.target.value)} />
                   <label className="field"><span className="field__label">Maintenance question</span><textarea className="control workspace-textarea" value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Describe the symptom, operating context, and what you need to understand…" rows={5} minLength={3} maxLength={4000} required /></label>
                   <p className="workspace-muted">The investigation includes available diagnostic, maintenance, and machine history. Retrieved documents are treated as untrusted evidence, not instructions.</p>
-                  <div className="stack">
-                    <p className="workspace-subtitle">Demo questions</p>
-                    <div className="row" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
+                  <div className="mech-subhead">
+                    <span className="mech-eyebrow">Sample investigation prompts</span>
+                    <div className="eng-prompts">
                       {[
-                        "What is the likely root cause of the recent vibration fault and what should be inspected first?",
-                        "Which maintenance actions have been effective for similar bearing faults?",
-                        "Is there evidence of lubrication degradation in the latest diagnostics?",
-                        "What information is missing to confirm the suspected motor winding fault?",
+                        "What is the likely root cause of the recent vibration fault?",
+                        "Which actions worked for similar bearing faults?",
+                        "Is there evidence of lubrication degradation?",
+                        "What information is missing to confirm the fault?",
                       ].map((q) => (
-                        <Button key={q} size="sm" variant="ghost" onClick={() => setQuestion(q)}>{q.length > 48 ? q.slice(0, 48) + "…" : q}</Button>
+                        <Button key={q} size="sm" variant="secondary" onClick={() => setQuestion(q)}>{q}</Button>
                       ))}
                     </div>
                   </div>
@@ -222,12 +228,12 @@ export function InvestigationsPage() {
                 </>}
               </form>
             ) : <EmptyState title="Investigation permission required" description="Your role cannot start an investigation." />}
-          </Card>
-          <Card title="Investigation history" headerAction={<FileSearch size={18} aria-hidden="true" />}>
+          </MechPanel>
+          <MechPanel title="Investigation history" subtitle={`${investigationsQuery.data?.items.length ?? 0} records`} actions={<FileSearch size={18} aria-hidden="true" />}>
             {investigationsQuery.isPending ? <LoadingIndicator label="Loading investigations" /> : investigationsQuery.isError ? <ErrorState title="History unavailable" description="Try again to load investigation history." action={<Button variant="secondary" onClick={() => void investigationsQuery.refetch()}>Retry</Button>} /> : investigationsQuery.data?.items.length ? (
-              <div className="workspace-select-list">{investigationsQuery.data.items.map((item) => <button type="button" className={`workspace-select-card${selectedId === item.id ? " is-selected" : ""}`} key={item.id} onClick={() => void loadInvestigation(item.id)}><span><strong>{item.title}</strong><small>{item.updatedAt ? new Date(item.updatedAt).toLocaleString() : "Updated time unavailable"}</small></span><Badge tone={item.status === "APPROVED" ? "success" : item.status === "CLOSED" ? "neutral" : "warning"}>{item.status.replaceAll("_", " ")}</Badge></button>)}</div>
+              <div className="mech-rows mech-investigation-history">{investigationsQuery.data.items.map((item) => <button type="button" className={`mech-row${selectedId === item.id ? " is-active" : ""}`} key={item.id} onClick={() => void loadInvestigation(item.id)}><span><span className="mech-row__title">{item.title}</span><span className="mech-row__meta">{machinesQuery.data?.items.find((machine) => machine.id === item.machineId)?.name ?? "Machine"} · {item.updatedAt ? new Date(item.updatedAt).toLocaleString() : "Updated time unavailable"}</span></span><Badge tone={item.status === "APPROVED" ? "success" : item.status === "CLOSED" ? "neutral" : "warning"}>{item.status.replaceAll("_", " ")}</Badge></button>)}</div>
             ) : <EmptyState title="No investigations yet" description="Start an investigation to compare machine evidence with available technical knowledge." />}
-          </Card>
+          </MechPanel>
         </div>
         {result ? (
           <div className="stack">

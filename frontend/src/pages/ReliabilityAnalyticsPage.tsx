@@ -31,7 +31,7 @@ const MonthlyRow = z.object({
   misalignment: z.number(),
 }).passthrough();
 
-const ReliabilitySchema = z.object({
+export const ReliabilitySchema = z.object({
   generatedAt: z.string(),
   period: z.object({ from: z.string(), to: z.string(), days: z.number() }),
   filters: z.object({
@@ -112,6 +112,11 @@ const ReliabilitySchema = z.object({
     })),
     unavailable: z.array(Unavailable),
   }),
+  previousPeriod: z.object({
+    machines: z.object({ total: z.number(), inScope: z.number(), assessed: z.number(), withFlag: z.number(), withCase: z.number() }),
+    diagnostics: z.object({ total: z.number(), completed: z.number(), flagged: z.number(), healthy: z.number(), flaggedRate: z.number(), machinesWithFlagRate: z.number() }),
+    cases: z.object({ total: z.number(), open: z.number(), resolved: z.number(), mttrHours: z.number().nullable(), medianResolutionHours: z.number().nullable() }),
+  }).optional(),
   failureIntelligence: z.object({
     records: z.array(z.object({
       caseId: z.string(), machineId: z.string(), machineName: z.string(),
@@ -124,7 +129,7 @@ const ReliabilitySchema = z.object({
   }),
 }).passthrough();
 
-type Data = z.infer<typeof ReliabilitySchema>;
+export type Data = z.infer<typeof ReliabilitySchema>;
 type Tab = "overview" | "patterns" | "risk" | "model" | "features" | "maintenance" | "failure";
 
 const TABS: { key: Tab; label: string }[] = [
@@ -161,7 +166,7 @@ function number(value: number | null | undefined, digits = 1, suffix = ""): stri
   return `${value.toFixed(digits)}${suffix}`;
 }
 
-function downloadCsv(name: string, rows: Record<string, unknown>[]) {
+export function downloadCsv(name: string, rows: Record<string, unknown>[]) {
   if (!rows.length) return;
   const headers = Object.keys(rows[0]!);
   const escape = (value: unknown) => `"${String(value ?? "").replaceAll("\"", "\"\"")}"`;
@@ -175,14 +180,22 @@ function downloadCsv(name: string, rows: Record<string, unknown>[]) {
   URL.revokeObjectURL(url);
 }
 
-function Kpi({ label: heading, value, note, warning }: { label: string; value: string; note: string; warning?: boolean }) {
+function Kpi({ label: heading, value, note, warning, delta }: { label: string; value: string; note: string; warning?: boolean; delta?: string }) {
   return (
     <div className={`admin-kpi${warning ? " is-warning" : ""}`}>
       <span className="admin-kpi__label">{heading}</span>
       <strong className="admin-kpi__value">{value}</strong>
       <span className="admin-kpi__note">{note}</span>
+      {delta ? <span className="admin-kpi__delta">{delta}</span> : null}
     </div>
   );
+}
+
+function previousDelta(current: number | null | undefined, previous: number | null | undefined, suffix = ""): string | undefined {
+  if (current == null || previous == null || !Number.isFinite(current) || !Number.isFinite(previous)) return undefined;
+  const diff = current - previous;
+  const sign = diff > 0 ? "+" : "";
+  return `${sign}${diff.toFixed(1)}${suffix} vs previous period`;
 }
 
 function UnavailableList({ items }: { items: { metric: string; reason: string }[] }) {
@@ -217,7 +230,7 @@ function chartTooltip() {
   };
 }
 
-function MonthlyChart({ rows }: { rows: z.infer<typeof MonthlyRow>[] }) {
+export function MonthlyChart({ rows }: { rows: z.infer<typeof MonthlyRow>[] }) {
   return (
     <div className="workspace-chart workspace-chart--tall">
       <ChartContainer width="100%" height="100%">
@@ -236,18 +249,19 @@ function MonthlyChart({ rows }: { rows: z.infer<typeof MonthlyRow>[] }) {
   );
 }
 
-function OverviewPanel({ data, onExport }: { data: Data; onExport: () => void }) {
+export function OverviewPanel({ data, onExport }: { data: Data; onExport: () => void }) {
   const { overview } = data;
+  const previous = data.previousPeriod;
   const distribution = overview.faultDistribution.filter((item) => item.count > 0 || item.faultClass !== "healthy");
   return (
     <div className="stack">
       <div className="admin-kpis">
-        <Kpi label="Predicted faults" value={String(overview.diagnostics.flagged)} note={`${number(overview.diagnostics.flaggedRate)}% of ${overview.diagnostics.completed} completed predictions`} warning={overview.diagnostics.flagged > 0} />
-        <Kpi label="Machines with a flag" value={String(overview.machines.withFlag)} note={`of ${overview.machines.assessed} assessed machines`} />
-        <Kpi label="Maintenance cases" value={String(overview.cases.total)} note={`${overview.cases.open} open · ${overview.cases.resolved} closed`} />
-        <Kpi label="MTTR" value={overview.cases.mttrHours == null ? "—" : number(overview.cases.mttrHours, 1, " h")} note="Mean time from incident to resolution, recorded cases only" />
-        <Kpi label="Health predictions" value={String(overview.diagnostics.healthy)} note="Completed predictions scored healthy" />
-        <Kpi label="Machines in scope" value={String(overview.machines.inScope)} note={`of ${overview.machines.total} in the organization`} />
+        <Kpi label="Predicted faults" value={String(overview.diagnostics.flagged)} note={`${number(overview.diagnostics.flaggedRate)}% of ${overview.diagnostics.completed} completed predictions`} warning={overview.diagnostics.flagged > 0} delta={previous ? previousDelta(overview.diagnostics.flagged, previous.diagnostics.flagged) : undefined} />
+        <Kpi label="Machines with a flag" value={String(overview.machines.withFlag)} note={`of ${overview.machines.assessed} assessed machines`} delta={previous ? previousDelta(overview.machines.withFlag, previous.machines.withFlag) : undefined} />
+        <Kpi label="Maintenance cases" value={String(overview.cases.total)} note={`${overview.cases.open} open · ${overview.cases.resolved} closed`} delta={previous ? previousDelta(overview.cases.total, previous.cases.total) : undefined} />
+        <Kpi label="MTTR" value={overview.cases.mttrHours == null ? "—" : number(overview.cases.mttrHours, 1, " h")} note="Mean time from incident to resolution, recorded cases only" delta={previous ? previousDelta(overview.cases.mttrHours, previous.cases.mttrHours, " h") : undefined} />
+        <Kpi label="Health predictions" value={String(overview.diagnostics.healthy)} note="Completed predictions scored healthy" delta={previous ? previousDelta(overview.diagnostics.healthy, previous.diagnostics.healthy) : undefined} />
+        <Kpi label="Machines in scope" value={String(overview.machines.inScope)} note={`of ${overview.machines.total} in the organization`} delta={previous ? previousDelta(overview.machines.inScope, previous.machines.inScope) : undefined} />
       </div>
 
       <div className="grid grid--2">
@@ -281,7 +295,7 @@ function OverviewPanel({ data, onExport }: { data: Data; onExport: () => void })
   );
 }
 
-function PatternsPanel({ data, onExport }: { data: Data; onExport: () => void }) {
+export function PatternsPanel({ data, onExport }: { data: Data; onExport: () => void }) {
   const { patterns } = data;
   const topMachines = patterns.byMachine.slice(0, 10).map((item) => ({ ...item, short: item.name.length > 26 ? `${item.name.slice(0, 26)}…` : item.name }));
   return (
@@ -378,7 +392,7 @@ function PatternsPanel({ data, onExport }: { data: Data; onExport: () => void })
   );
 }
 
-function RiskPanel({ data }: { data: Data }) {
+export function RiskPanel({ data, onMachineClick }: { data: Data; onMachineClick?: (machineId: string) => void }) {
   const { risk } = data;
   return (
     <div className="stack">
@@ -411,7 +425,7 @@ function RiskPanel({ data }: { data: Data }) {
                 <thead><tr><th>Machine</th><th>Line</th><th>Score</th><th>Latest prediction</th><th>Flags (90 d)</th><th>Criticality</th><th>Basis</th></tr></thead>
                 <tbody>
                   {risk.items.map((item) => (
-                    <tr key={item.machineId}>
+                    <tr key={item.machineId} onClick={() => onMachineClick?.(item.machineId)} style={onMachineClick ? { cursor: "pointer" } : undefined}>
                       <td>{item.name}</td>
                       <td>{item.line}</td>
                       <td><Badge tone={item.riskScore >= 75 ? "danger" : item.riskScore >= 40 ? "warning" : "neutral"}>{item.riskScore}</Badge></td>
@@ -426,7 +440,7 @@ function RiskPanel({ data }: { data: Data }) {
             </div>
             <div className="workspace-mobile-list">
               {risk.items.map((item) => (
-                <div key={item.machineId} className="workspace-mobile-card">
+                <div key={item.machineId} className="workspace-mobile-card" onClick={() => onMachineClick?.(item.machineId)} style={onMachineClick ? { cursor: "pointer" } : undefined}>
                   <div className="row"><strong>{item.name}</strong><Badge tone={item.riskScore >= 75 ? "danger" : item.riskScore >= 40 ? "warning" : "neutral"}>{item.riskScore}</Badge></div>
                   <span>{item.line} · criticality {item.criticality}/5</span>
                   <span>{label(item.latestFault)} · {item.flaggedRecent} of {item.recentDiagnostics} recent flags</span>
@@ -477,7 +491,7 @@ function RiskPanel({ data }: { data: Data }) {
   );
 }
 
-function ModelPanel({ data }: { data: Data }) {
+export function ModelPanel({ data }: { data: Data }) {
   const { model } = data;
   const confidence = model.confidence;
   return (
@@ -532,7 +546,7 @@ function ModelPanel({ data }: { data: Data }) {
   );
 }
 
-function FeaturesPanel({ data }: { data: Data }) {
+export function FeaturesPanel({ data }: { data: Data }) {
   const { features } = data;
   return (
     <div className="stack">
@@ -549,7 +563,7 @@ function FeaturesPanel({ data }: { data: Data }) {
   );
 }
 
-function MaintenancePanel({ data }: { data: Data }) {
+export function MaintenancePanel({ data }: { data: Data }) {
   const { maintenance } = data;
   return (
     <div className="stack">
@@ -601,7 +615,7 @@ function MaintenancePanel({ data }: { data: Data }) {
   );
 }
 
-function FailurePanel({ data, onExport }: { data: Data; onExport: () => void }) {
+export function FailurePanel({ data, onExport }: { data: Data; onExport: () => void }) {
   const { failureIntelligence } = data;
   return (
     <div className="stack">

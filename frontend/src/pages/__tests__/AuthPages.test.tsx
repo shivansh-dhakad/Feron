@@ -95,16 +95,14 @@ describe("Authentication and RBAC frontend", () => {
     });
   });
 
-  it("signs in with entered credentials, navigates to /profile, and never stores tokens in localStorage", async () => {
+  it("signs in with entered credentials, lands on the admin home, and never stores tokens in localStorage", async () => {
     const authState = makeAuthState("ADMIN");
     const user = userEvent.setup();
     let loginBody: Record<string, unknown> | undefined;
     let hasLoggedIn = false;
-    const requestUrls: string[] = [];
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = typeof input === "string" ? input : input.toString();
-      requestUrls.push(url);
       if (url.endsWith("/auth/me")) {
         if (hasLoggedIn) {
           return jsonResponse({ success: true, data: authState, meta: META });
@@ -141,12 +139,13 @@ describe("Authentication and RBAC frontend", () => {
         password: "Local-Only-Strong-2026!",
       });
     });
-    await waitFor(() => expect(requestUrls.some((url) => url.endsWith("/auth/sessions"))).toBe(true));
-    await waitFor(() => {
-      expect(screen.getByRole("heading", { name: /user profile & active sessions/i })).toBeInTheDocument();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByRole("heading", { name: /factory operations command center/i })).toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
 
-    expect(screen.getByRole("combobox", { name: /active organization/i })).toHaveTextContent(/north plant/i);
     expect(localStorage.length).toBe(0);
   });
 
@@ -189,7 +188,7 @@ describe("Authentication and RBAC frontend", () => {
 
     await waitFor(() => expect(demoLoginBody).toEqual({ account: "engineer" }));
     await waitFor(() => {
-      expect(screen.getByRole("heading", { name: /user profile & active sessions/i })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: /intelligent maintenance workspace/i })).toBeInTheDocument();
     });
     expect(localStorage.length).toBe(0);
   });

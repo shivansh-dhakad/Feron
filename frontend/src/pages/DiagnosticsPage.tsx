@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, FileUp, FlaskConical, RefreshCw, Search, ShieldCheck } from "lucide-react";
+import { Activity, BarChart3, FileUp, FlaskConical, RefreshCw, Search, ShieldCheck } from "lucide-react";
 import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { useAuth } from "../auth/AuthProvider";
+import { MechHeader, MechPanel } from "../components/engineer/Mech";
 import { PredictionPanel, SignalCharts, SignalFacts } from "../components/engineer/EngineerPanels";
-import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingIndicator, PageHeader, ResponsiveContainer, Select } from "../components/ui";
+import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingIndicator, ResponsiveContainer, Select } from "../components/ui";
 import { ApiClientError, apiMutate } from "../lib/api";
 import { confidenceLabel, demoSignal, parseSignal, prettyFault, signalStats, validationSummary } from "../lib/engineer";
 import { DiagnosticSchema, MachineSchema, getData, type Machine } from "../lib/workspace";
@@ -80,64 +81,67 @@ function HealthReport({ machines, index }: { machines: Machine[]; index: Map<str
       : row.health === "healthy" ? "Operating normally" : "No diagnostic on record";
 
   return (
-    <Card title="Machine health report" headerAction={<ShieldCheck size={18} aria-hidden="true" />}>
-      <div className="stack">
-        <div className="workspace-summary-tiles">
-          <div className="workspace-summary-tile"><strong>{counts.total}</strong><span>Machines</span></div>
-          <div className="workspace-summary-tile"><strong>{counts.healthy}</strong><span>Healthy</span></div>
-          <div className="workspace-summary-tile"><strong>{counts.attention}</strong><span>Need attention</span></div>
-          <div className="workspace-summary-tile"><strong>{counts.notAssessed}</strong><span>Not assessed</span></div>
-        </div>
-        <div className="admin-toolbar">
+    <MechPanel
+      title="Machine health report"
+      subtitle={
+        <span className="mech-inline-stats">
+          <span><b>{counts.total}</b> Total</span>
+          <span className="is-success"><b>{counts.healthy}</b> Healthy</span>
+          <span className="is-warning"><b>{counts.attention}</b> Attention</span>
+          <span><b>{counts.notAssessed}</b> Not assessed</span>
+        </span>
+      }
+      actions={
+        <div className="row">
           <label className="workspace-search">
-            <Search size={17} aria-hidden="true" />
+            <Search size={16} aria-hidden="true" />
             <span className="sr-only">Search machines</span>
-            <input className="control" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search machine, ID or location" />
+            <input className="control control--sm" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search machine or ID…" />
           </label>
-          <Select label="Health" value={healthFilter} options={[{ value: "", label: "All" }, { value: "healthy", label: "Healthy" }, { value: "attention", label: "Needs attention" }, { value: "not_assessed", label: "Not assessed" }]} onChange={(event) => setHealthFilter(event.target.value)} />
-          <Select label="Machine type" value={typeFilter} options={[{ value: "", label: "All types" }, { value: "ELECTRIC_MOTOR", label: "Electric motor" }, { value: "ROLLING_BEARING", label: "Rolling bearing" }, { value: "OTHER", label: "Other" }]} onChange={(event) => setTypeFilter(event.target.value)} />
+          <Select label="Health" hideLabel compact value={healthFilter} options={[{ value: "", label: "All health states" }, { value: "healthy", label: "Healthy" }, { value: "attention", label: "Needs attention" }, { value: "not_assessed", label: "Not assessed" }]} onChange={(event) => setHealthFilter(event.target.value)} />
+          <Select label="Machine type" hideLabel compact value={typeFilter} options={[{ value: "", label: "All types" }, { value: "ELECTRIC_MOTOR", label: "Electric motor" }, { value: "ROLLING_BEARING", label: "Rolling bearing" }, { value: "OTHER", label: "Other" }]} onChange={(event) => setTypeFilter(event.target.value)} />
         </div>
-        {visible.length ? (
-          <>
-            <div className="workspace-table-desktop">
-              <table className="schema-table">
-                <thead>
-                  <tr><th>Machine</th><th>Type</th><th>Health</th><th>Latest finding</th><th>Confidence</th><th>Running</th><th>Since</th><th>Last diagnosed</th><th>Condition</th></tr>
-                </thead>
-                <tbody>
-                  {visible.map((row) => (
-                    <tr key={row.machine.id}>
-                      <td><strong>{row.machine.name}</strong><br /><small className="workspace-muted">{row.machine.externalId ?? "No plant ID"}</small></td>
-                      <td>{row.machine.category.replaceAll("_", " ").toLowerCase()}</td>
-                      <td><Badge tone={HEALTH_TONE[row.health]}>{HEALTH_LABEL[row.health]}</Badge></td>
-                      <td>{row.diagnostic?.faultClass ? row.diagnostic.faultClass.replaceAll("_", " ") : "—"}</td>
-                      <td>{row.diagnostic?.confidence == null ? "—" : `${(row.diagnostic.confidence * 100).toFixed(1)}%`}</td>
-                      <td>{row.years}</td>
-                      <td>{row.since}</td>
-                      <td>{row.diagnostic?.createdAt ? formatDateTime(row.diagnostic.createdAt) : "Never"}</td>
-                      <td>{condition(row)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="workspace-mobile-list">
-              {visible.map((row) => (
-                <article className="workspace-mobile-card" key={row.machine.id}>
-                  <div className="workspace-card-heading"><strong>{row.machine.name}</strong><Badge tone={HEALTH_TONE[row.health]}>{HEALTH_LABEL[row.health]}</Badge></div>
-                  <dl className="workspace-details workspace-details--compact">
-                    <div><dt>Running</dt><dd>{row.years}</dd></div>
-                    <div><dt>Since</dt><dd>{row.since}</dd></div>
-                    <div><dt>Confidence</dt><dd>{row.diagnostic?.confidence == null ? "—" : `${(row.diagnostic.confidence * 100).toFixed(1)}%`}</dd></div>
-                    <div><dt>Condition</dt><dd>{condition(row)}</dd></div>
-                  </dl>
-                </article>
-              ))}
-            </div>
-          </>
-        ) : <EmptyState title="No machines match" description="Adjust the filters, or run diagnostics to build the health report." />}
-      </div>
-    </Card>
+      }
+    >
+      {visible.length ? (
+        <>
+          <div className="mech-table-wrap workspace-table-desktop">
+            <table className="mech-table">
+              <thead>
+                <tr><th scope="col">Machine</th><th scope="col">Health</th><th scope="col">Latest finding</th><th scope="col">Confidence</th><th scope="col">Running</th><th scope="col">Last diagnosed</th></tr>
+              </thead>
+              <tbody>
+                {visible.map((row) => (
+                  <tr key={row.machine.id}>
+                    <td>
+                      <span className="mech-table__strong">{row.machine.name}</span>
+                      <span className="mech-table__sub">{row.machine.externalId ?? "No plant ID"} · {row.machine.category.replaceAll("_", " ").toLowerCase()}</span>
+                    </td>
+                    <td><Badge tone={HEALTH_TONE[row.health]}>{HEALTH_LABEL[row.health]}</Badge></td>
+                    <td>{row.diagnostic?.faultClass ? row.diagnostic.faultClass.replaceAll("_", " ") : "—"}</td>
+                    <td className="mech-table__num">{row.diagnostic?.confidence == null ? "—" : `${(row.diagnostic.confidence * 100).toFixed(1)}%`}</td>
+                    <td className="mech-table__num">{row.years}</td>
+                    <td>{row.diagnostic?.createdAt ? formatDateTime(row.diagnostic.createdAt) : "Never"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="workspace-mobile-list">
+            {visible.map((row) => (
+              <article className="workspace-mobile-card" key={row.machine.id}>
+                <div className="workspace-card-heading"><strong>{row.machine.name}</strong><Badge tone={HEALTH_TONE[row.health]}>{HEALTH_LABEL[row.health]}</Badge></div>
+                <p className="workspace-muted">{condition(row)}</p>
+                <dl className="workspace-details workspace-details--compact">
+                  <div><dt>Running</dt><dd>{row.years}</dd></div>
+                  <div><dt>Confidence</dt><dd>{row.diagnostic?.confidence == null ? "—" : `${(row.diagnostic.confidence * 100).toFixed(1)}%`}</dd></div>
+                </dl>
+              </article>
+            ))}
+          </div>
+        </>
+      ) : <EmptyState title="No machines match" description="Adjust the filters, or run diagnostics to build the health report." />}
+    </MechPanel>
   );
 }
 
@@ -268,13 +272,14 @@ export function DiagnosticsPage() {
 
   return (
     <ResponsiveContainer size="wide">
-      <PageHeader
+      <MechHeader
         eyebrow="Condition monitoring"
+        meta="Vibration diagnostics · 2,048 samples at 2,048 Hz"
         title={isAdmin ? "Diagnostic reports" : "Diagnostics"}
-        description={isAdmin ? "Fleet-wide health, running years and condition for every machine, drawn from completed diagnostics." : "Validate a vibration signal, run the organization’s configured model, and review the persisted prediction."}
+        description={isAdmin ? "Fleet-wide health, running years and condition for every machine, drawn from completed diagnostics." : "Validate a 2,048 Hz vibration signal, run the fault classifier, and compare against earlier readings."}
         actions={canRun ? <Button leadingIcon={<Activity size={16} aria-hidden="true" />} loading={running} onClick={() => void runDemoDiagnostic()}>Run demo diagnostic</Button> : undefined}
       />
-      <div className="stack">
+      <div className="mech-board">
         {notice ? <p className="workspace-success" role="status">{notice}</p> : null}
         {error ? <p className="workspace-error" role="alert">{error}</p> : null}
 
@@ -285,48 +290,50 @@ export function DiagnosticsPage() {
         ) : null}
 
         {!isAdmin ? (
-          <div className="grid grid--2">
-            <Card title="Run a vibration diagnostic" headerAction={<Activity size={18} aria-hidden="true" />}>
+          <div className="mech-split">
+            <MechPanel
+              title="Run vibration diagnostic"
+              subtitle="The raw signal is validated in memory. Source files are not stored."
+              actions={<Button size="sm" variant="secondary" leadingIcon={<FlaskConical size={15} aria-hidden="true" />} onClick={loadDemoData} disabled={running}>Load sample values</Button>}
+            >
               {canRun ? (
                 <form className="stack" onSubmit={(event) => void runDiagnostic(event)}>
-                  {machinesQuery.isPending ? <LoadingIndicator label="Loading machines" /> : (
-                    <>
-                      <Select label="Machine" value={machineId} placeholder="Choose a machine" options={machineOptions} onChange={(event) => {
-                        setMachineId(event.target.value);
-                        const selected = machineItems.find((item) => item.id === event.target.value);
-                        if (selected) setMetadata((current) => ({ ...current, bearing_model: selected.model ?? current.bearing_model }));
-                      }} />
-                      <div className="row">
-                        <Button variant="secondary" leadingIcon={<FlaskConical size={16} aria-hidden="true" />} onClick={loadDemoData} disabled={running}>Load demo data</Button>
-                        <span className="workspace-muted">Fills a sample signal and operating values for testing.</span>
-                      </div>
-                      <label className="field">
-                        <span className="field__label">Vibration signal (CSV or TXT)</span>
-                        <input className="control workspace-file-input" type="file" accept=".csv,.txt,text/csv,text/plain" disabled={running} onChange={(event) => void selectFile(event.target.files?.[0] ?? null)} />
-                        <span className="field__hint">Exactly 2,048 finite numeric samples at 2,048 Hz. Not stored as a source file.</span>
-                      </label>
-                      {file && signal ? <div className="workspace-file-summary"><FileUp size={16} aria-hidden="true" /><span>{file.name}</span><Badge tone="success">{signal.length.toLocaleString()} samples</Badge></div> : null}
-                      {usingDemo && signal ? <div className="workspace-file-summary"><FlaskConical size={16} aria-hidden="true" /><span>Demo signal</span><Badge tone="info">{signal.length.toLocaleString()} samples</Badge></div> : null}
-                      <div className="workspace-form-grid">
-                        <Input label="RPM" type="number" min="1" step="any" value={metadata.rpm} onChange={setMetaField("rpm")} required />
-                        <Input label="Load (%)" type="number" min="0" max="100" step="any" value={metadata.load_pct} onChange={setMetaField("load_pct")} required />
-                        <Input label="Power (kW)" type="number" min="0.1" step="any" value={metadata.power_kw} onChange={setMetaField("power_kw")} required />
-                        <Input label="Machine age (years)" type="number" min="0" step="any" value={metadata.age_years} onChange={setMetaField("age_years")} required />
-                        <Input label="Temperature (°C)" type="number" step="any" value={metadata.temperature_c} onChange={setMetaField("temperature_c")} required />
-                        <Input label="Machine type" value={metadata.machine_type} onChange={setMetaField("machine_type")} required />
-                        <Input label="Bearing model" value={metadata.bearing_model} onChange={setMetaField("bearing_model")} required />
-                        <Input label="Sensor mount" value={metadata.sensor_mount} onChange={setMetaField("sensor_mount")} required />
-                      </div>
-                      <div className="row">
-                        <Button type="submit" loading={running} disabled={!machineId || !signal} leadingIcon={<Activity size={16} aria-hidden="true" />}>{running ? "Running diagnostic…" : "Run diagnostic"}</Button>
-                        {running ? <span className="workspace-muted">Validating signal and waiting for model inference</span> : null}
-                      </div>
-                    </>
-                  )}
+                  <Select label="Target machine" value={machineId} placeholder="Choose a machine…" options={machineOptions} onChange={(event) => {
+                    setMachineId(event.target.value);
+                    const selected = machineItems.find((item) => item.id === event.target.value);
+                    if (selected) setMetadata((current) => ({ ...current, bearing_model: selected.model ?? current.bearing_model }));
+                  }} />
+                  <label className="field">
+                    <span className="field__label">Vibration signal (CSV or TXT, 2,048 samples at 2,048 Hz)</span>
+                    <input className="control workspace-file-input" type="file" accept=".csv,.txt,text/csv,text/plain" disabled={running} onChange={(event) => void selectFile(event.target.files?.[0] ?? null)} />
+                    <span className="field__hint">Exactly 2,048 finite numeric samples. Not stored as a source file.</span>
+                  </label>
+                  {file && signal ? <div className="workspace-file-summary"><FileUp size={16} aria-hidden="true" /><span>{file.name}</span><Badge tone="success">{signal.length.toLocaleString()} samples</Badge></div> : null}
+                  {usingDemo && signal ? <div className="workspace-file-summary"><FlaskConical size={16} aria-hidden="true" /><span>Demo signal</span><Badge tone="info">{signal.length.toLocaleString()} samples</Badge></div> : null}
+                  <div className="workspace-form-grid">
+                    <Input label="RPM" type="number" min="1" step="any" value={metadata.rpm} onChange={setMetaField("rpm")} required />
+                    <Input label="Load (%)" type="number" min="0" max="100" step="any" value={metadata.load_pct} onChange={setMetaField("load_pct")} required />
+                    <Input label="Temperature (°C)" type="number" step="any" value={metadata.temperature_c} onChange={setMetaField("temperature_c")} required />
+                    <Input label="Power (kW)" type="number" min="0.1" step="any" value={metadata.power_kw} onChange={setMetaField("power_kw")} required />
+                    <Input label="Bearing" value={metadata.bearing_model} onChange={setMetaField("bearing_model")} required />
+                    <Input label="Sensor mount" value={metadata.sensor_mount} onChange={setMetaField("sensor_mount")} required />
+                    <Input label="Machine type" value={metadata.machine_type} onChange={setMetaField("machine_type")} required />
+                    <Input label="Machine age (years)" type="number" min="0" step="any" value={metadata.age_years} onChange={setMetaField("age_years")} required />
+                  </div>
+                  <div className="row">
+                    <span className="workspace-muted">Raw signal is validated in memory and not stored.</span>
+                    <Button type="submit" loading={running} disabled={!machineId || !signal} leadingIcon={<Activity size={16} aria-hidden="true" />}>{running ? "Running diagnostic…" : "Run diagnostic"}</Button>
+                  </div>
                 </form>
               ) : <EmptyState title="Diagnostic permission required" description="Your organization role does not allow running diagnostics." />}
-            </Card>
-            <Card title="Latest diagnostic result" headerAction={<ShieldCheck size={18} aria-hidden="true" />}>
+            </MechPanel>
+
+            <MechPanel
+              title="Latest diagnostic result"
+              subtitle={`${machineDiagnostics.length} readings in session`}
+              actions={<ShieldCheck size={18} aria-hidden="true" />}
+              className="mech-result-card"
+            >
               {prediction ? (
                 <div className="stack">
                   <PredictionPanel
@@ -343,71 +350,89 @@ export function DiagnosticsPage() {
                   </dl>
                   {featureColumns.length ? <div><h3 className="workspace-subtitle">Model feature set</h3><ul className="workspace-feature-tags">{featureColumns.map((column) => <li key={column}>{column}</li>)}</ul></div> : null}
                 </div>
-              ) : <EmptyState title="No prediction in this session" description="Load demo data or upload a signal, then run a diagnostic to see results here." />}
-            </Card>
+              ) : (
+                <div className="mech-empty-line">
+                  <BarChart3 size={28} aria-hidden="true" />
+                  <p><strong>No prediction in this session</strong></p>
+                  <p className="workspace-muted">Select a machine and upload a vibration signal, or click Run demo diagnostic to preview a model prediction.</p>
+                </div>
+              )}
+            </MechPanel>
           </div>
         ) : null}
 
         {signal && !isAdmin ? (
-          <Card
+          <MechPanel
             title="Signal analysis"
-            headerAction={<Badge tone={validation?.ok ? "success" : "danger"}>{validation?.ok ? "Signal validated" : "Validation failed"}</Badge>}
+            subtitle="Time-domain statistics and the magnitude spectrum of the loaded trace."
+            actions={<Badge tone={validation?.ok ? "success" : "danger"}>{validation?.ok ? "Signal validated" : "Validation failed"}</Badge>}
           >
-            <div className="stack">
-              <div className="eng-split eng-split--even">
-                <SignalFacts signal={signal} />
-                <dl className="workspace-details workspace-details--compact">
-                  <div><dt>Sample rate</dt><dd>2,048 Hz</dd></div>
-                  <div><dt>Expected samples</dt><dd>2,048</dd></div>
-                  <div><dt>Source</dt><dd>{file?.name ?? (usingDemo ? "Demo signal" : "Uploaded signal")}</dd></div>
-                  <div><dt>Machine</dt><dd>{selectedMachine?.name ?? "Not selected"}</dd></div>
-                  <div><dt>Checks run</dt><dd>Length, numeric values, variation</dd></div>
-                </dl>
-              </div>
-              <SignalCharts signal={signal} />
+            <div className="mech-split mech-split--even">
+              <SignalFacts signal={signal} />
+              <dl className="workspace-details workspace-details--compact">
+                <div><dt>Sample rate</dt><dd>2,048 Hz</dd></div>
+                <div><dt>Expected samples</dt><dd>2,048</dd></div>
+                <div><dt>Source</dt><dd>{file?.name ?? (usingDemo ? "Demo signal" : "Uploaded signal")}</dd></div>
+                <div><dt>Machine</dt><dd>{selectedMachine?.name ?? "Not selected"}</dd></div>
+              </dl>
             </div>
-          </Card>
+            <SignalCharts signal={signal} />
+          </MechPanel>
         ) : null}
 
+        {!isAdmin && !machinesQuery.isPending && !machinesQuery.isError ? <HealthReport machines={machineItems} index={healthIdx} /> : null}
+
         {!isAdmin ? (
-          <Card title="Compare with earlier readings" headerAction={<Badge tone="neutral">{machineDiagnostics.length} on record</Badge>}>
+          <MechPanel
+            title="Compare with earlier readings"
+            subtitle={machineId ? `Model class and confidence for ${selectedMachine?.name ?? "this machine"}.` : "Select a machine to view a trend."}
+            actions={<Badge tone="neutral">{machineDiagnostics.length} on record</Badge>}
+          >
             {!machineId ? (
               <p className="workspace-muted">Select a machine to compare its latest prediction with earlier runs.</p>
             ) : machineDiagnostics.length ? (
-              <div className="stack">
-                <div className="workspace-card-grid workspace-card-grid--compact">
+              <>
+                <div className="mech-cards mech-cards--three">
                   {machineDiagnostics.slice(0, 6).map((item, index) => {
                     const older = machineDiagnostics[index + 1];
                     const delta = item.confidence != null && older?.confidence != null ? (item.confidence - older.confidence) * 100 : null;
                     return (
-                      <article className="workspace-history-card" key={item.id}>
-                        <div className="workspace-card-heading">
-                          <strong>{prettyFault(item.faultClass)}</strong>
+                      <article className="mech-card" key={item.id}>
+                        <div className="mech-card__head">
+                          <strong className="mech-card__title">{prettyFault(item.faultClass)}</strong>
                           <Badge tone={item.faultClass === "healthy" ? "success" : "warning"}>{confidenceLabel(item.confidence)}</Badge>
                         </div>
-                        <span>{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Time unavailable"}</span>
-                        <small>{delta == null ? "No earlier run to compare" : `Model confidence ${delta >= 0 ? "up" : "down"} ${Math.abs(delta).toFixed(1)} points from the earlier run`}</small>
+                        <span className="mech-card__meta">{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Time unavailable"}</span>
+                        <span className="mech-card__note">{delta == null ? "No earlier run to compare" : `Model confidence ${delta >= 0 ? "up" : "down"} ${Math.abs(delta).toFixed(1)} points from the earlier run`}</span>
                       </article>
                     );
                   })}
                 </div>
                 <p className="workspace-footnote">Each reading keeps its own class and confidence. A change in the model score is a trend, not proof of a mechanical failure.</p>
-              </div>
-            ) : (
-              <EmptyState title="No earlier readings" description="Run a diagnostic on this machine to build a comparison history." />
-            )}
-          </Card>
+              </>
+            ) : <EmptyState title="No earlier readings" description="Run a diagnostic on this machine to build a comparison history." />}
+          </MechPanel>
         ) : null}
 
-        {!isAdmin && !machinesQuery.isPending && !machinesQuery.isError ? <HealthReport machines={machineItems} index={healthIdx} /> : null}
-
-        <Card title="Recent diagnostic history" headerAction={<Button size="sm" variant="ghost" leadingIcon={<RefreshCw size={14} aria-hidden="true" />} onClick={() => void diagnosticsQuery.refetch()}>Refresh</Button>}>
+        <MechPanel
+          title="Recent diagnostic history"
+          subtitle="Completed and failed model runs across the organization."
+          actions={<Button size="sm" variant="ghost" leadingIcon={<RefreshCw size={14} aria-hidden="true" />} onClick={() => void diagnosticsQuery.refetch()}>Refresh</Button>}
+        >
           {diagnosticsQuery.isPending ? <LoadingIndicator label="Loading diagnostic history" /> : diagnosticsQuery.isError ? <ErrorState title="Diagnostic history unavailable" description="Try again to load recent runs." action={<Button variant="secondary" onClick={() => void diagnosticsQuery.refetch()}>Retry</Button>} /> : diagnosticsQuery.data?.length ? (
-            <div className="workspace-card-grid workspace-card-grid--compact">
-              {diagnosticsQuery.data.slice(0, 8).map((item) => <article className="workspace-history-card" key={item.id}><strong>{item.faultClass ?? item.status}</strong><span>{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Time unavailable"}</span><Badge tone={item.status === "COMPLETED" ? "success" : item.status === "FAILED" ? "danger" : "warning"}>{item.status}</Badge></article>)}
+            <div className="mech-cards mech-cards--three">
+              {diagnosticsQuery.data.slice(0, 8).map((item) => (
+                <article className="mech-card" key={item.id}>
+                  <div className="mech-card__head">
+                    <strong className="mech-card__title">{item.faultClass ?? item.status}</strong>
+                    <Badge tone={item.status === "COMPLETED" ? "success" : item.status === "FAILED" ? "danger" : "warning"}>{item.status}</Badge>
+                  </div>
+                  <span className="mech-card__meta">{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Time unavailable"}</span>
+                </article>
+              ))}
             </div>
           ) : <EmptyState title="No diagnostics recorded" description="Completed model runs will be listed here." />}
-        </Card>
+        </MechPanel>
       </div>
     </ResponsiveContainer>
   );

@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight } from "lucide-react";
-import { useMemo } from "react";
+import { ArrowRight, Boxes, CalendarClock, ClipboardList, Gauge, TriangleAlert } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 import { useAuth } from "../auth/AuthProvider";
-import { TaskLinks } from "../components/engineer/EngineerPanels";
-import { Badge, Button, Card, ErrorState, PageHeader, ResponsiveContainer, Skeleton } from "../components/ui";
+import { MechHeader, MechPanel, MechRow, MechStats, MechTabs, MechTiles } from "../components/engineer/Mech";
+import { Badge, Button, ErrorState, ResponsiveContainer, Skeleton } from "../components/ui";
 import { assetProfile } from "../lib/admin";
 import { buildPriority, documentMachineId, prettyFault, confidenceLabel, workingMachines } from "../lib/engineer";
 import {
@@ -22,6 +22,13 @@ const DocumentListSchema = z.object({ items: z.array(DocumentSchema) });
 const DiagnosticListSchema = z.array(DiagnosticSchema);
 const InvestigationListSchema = z.object({ items: z.array(InvestigationSchema) });
 const CaseListSchema = z.array(CaseSchema);
+
+const QUEUE_TABS = [
+  { key: "all", label: "All" },
+  { key: "overdue", label: "Overdue" },
+  { key: "alert", label: "Alerts" },
+  { key: "scheduled", label: "Scheduled" },
+] as const;
 
 export function EngineerHome() {
   const { activeOrganization, user } = useAuth();
@@ -78,6 +85,11 @@ export function EngineerHome() {
     [scope.machines, scopedDiagnostics, scopedCases, scopedInvestigations],
   );
   const machineById = useMemo(() => new Map(scope.machines.map((machine) => [machine.id, machine])), [scope.machines]);
+  const latestByMachine = useMemo(() => {
+    const map = new Map<string, (typeof scopedDiagnostics)[number]>();
+    for (const item of scopedDiagnostics) if (!map.has(item.machineId)) map.set(item.machineId, item);
+    return map;
+  }, [scopedDiagnostics]);
   const recentInvestigations = [...scopedInvestigations]
     .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))
     .slice(0, 4);
@@ -89,123 +101,271 @@ export function EngineerHome() {
     .sort((a, b) => (b.updatedAt ?? b.createdAt ?? "").localeCompare(a.updatedAt ?? a.createdAt ?? ""))
     .slice(0, 4);
 
-  const counts = {
-    machines: scope.machines.length,
-    orders: scopedCases.filter((item) => item.status === "OPEN").length,
-    alerts: priority.alerts.length,
-    overdue: priority.overdue.length,
-  };
+  const [queueTab, setQueueTab] = useState<string>("all");
+  const [railTab, setRailTab] = useState<string>("investigations");
+  const [selectedId, setSelectedId] = useState("");
+
+  const openOrders = scopedCases.filter((item) => item.status === "OPEN");
+  const overdueOrders = priority.overdue.filter((item) => item.id.startsWith("wo-"));
+  const assessed = scope.machines.filter((machine) => latestByMachine.has(machine.id));
+  const flagged = assessed
+    .map((machine) => latestByMachine.get(machine.id))
+    .filter((item) => item?.faultClass && item.faultClass !== "healthy");
+  const confidences = flagged
+    .map((item) => item?.confidence)
+    .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+  const confidenceNote = confidences.length
+    ? `Model confidence ${(Math.min(...confidences) * 100).toFixed(0)}% – ${(Math.max(...confidences) * 100).toFixed(0)}%`
+    : "No model scores on record";
+
+  const visibleQueue = priority.queue.filter((item) => queueTab === "all" || item.group === queueTab);
+  const activeItem = visibleQueue.find((item) => item.id === selectedId) ?? visibleQueue[0] ?? null;
+  const activeMachine = activeItem?.machineId ? machineById.get(activeItem.machineId) : undefined;
+  const activeDiagnostic = activeMachine ? latestByMachine.get(activeMachine.id) : undefined;
+  const tabCount = (key: string) => priority.queue.filter((item) => key === "all" || item.group === key).length;
 
   return (
     <ResponsiveContainer size="wide">
-      <PageHeader
+      <MechHeader
         eyebrow="Maintenance engineer"
-        title="Intelligent maintenance workspace"
-        description="Your machines, open work and the tasks that should happen first. Ranking uses urgency and machine criticality."
+        meta={`Plant scope: ${scope.machines.length} accessible assets`}
+        title="Maintenance workspace"
+        description="Triage overdue work orders and high-confidence vibration alerts in one queue."
         actions={
-          <div className="row">
-            <Link className="btn btn--primary" to="/work-orders">Open work orders</Link>
+          <>
+            <Link className="btn btn--secondary" to="/assistant">Ask assistant</Link>
             <Link className="btn btn--secondary" to="/diagnostics">Run diagnostics</Link>
-            <Link className="btn btn--secondary" to="/assistant">Ask the assistant</Link>
-          </div>
+            <Link className="btn btn--primary" to="/work-orders">Open work orders</Link>
+          </>
         }
       />
-      <div className="eng-board">
-        <p className="workspace-muted">
-          {scope.assigned
-            ? "Showing machines assigned to you and the work on those machines."
-            : "No machines list you as the responsible engineer, so this workspace includes every machine you can access."}
-        </p>
+      <div className="mech-board">
         {failed ? (
-          <Card>
-            <ErrorState title="Workspace unavailable" description="Machines, diagnostics or work orders could not be loaded." action={<Button variant="secondary" onClick={refresh}>Retry</Button>} />
-          </Card>
+          <section className="mech-panel">
+            <div className="mech-panel__body">
+              <ErrorState title="Workspace unavailable" description="Machines, diagnostics or work orders could not be loaded." action={<Button variant="secondary" onClick={refresh}>Retry</Button>} />
+            </div>
+          </section>
         ) : pending ? (
-          <div className="eng-split" aria-busy="true">
-            <Skeleton height="18rem" />
-            <Skeleton height="18rem" />
+          <div className="mech-split" aria-busy="true">
+            <Skeleton height="22rem" />
+            <Skeleton height="22rem" />
           </div>
         ) : (
           <>
-            <div className="workspace-summary-tiles">
-              <div className="workspace-summary-tile"><strong>{counts.machines}</strong><span>Assigned machines</span></div>
-              <div className="workspace-summary-tile"><strong>{counts.orders}</strong><span>Open work orders</span></div>
-              <div className="workspace-summary-tile"><strong>{counts.alerts}</strong><span>Priority alerts</span></div>
-              <div className="workspace-summary-tile"><strong>{counts.overdue}</strong><span>Overdue tasks</span></div>
-            </div>
-            <div className="eng-split">
-              <Card title="Do these first" headerAction={<Badge tone="warning">By urgency</Badge>}>
-                <TaskLinks items={priority.queue} empty="Nothing is waiting. New alerts, overdue work and due inspections will rank themselves here." />
-              </Card>
-              <div className="eng-stack">
-                <Card title="My machines" headerAction={<Link className="workspace-text-link" to="/machines">All machines <ArrowRight size={14} aria-hidden="true" /></Link>}>
-                  {scope.machines.length ? (
-                    <div className="eng-list">
-                      {scope.machines.slice(0, 4).map((machine) => {
-                        const profile = assetProfile(machine);
-                        return (
-                          <Link key={machine.id} to={`/machines/${machine.id}`} className="workspace-select-card">
-                            <span>
-                              <strong>{machine.name}</strong>
-                              <small>{machine.location ?? profile.productionLine ?? "Location not recorded"} · criticality {machine.criticality ?? "—"}/5</small>
-                            </span>
-                            <Badge tone="neutral">{machine.category.replaceAll("_", " ").toLowerCase()}</Badge>
-                          </Link>
-                        );
-                      })}
+            <p className="workspace-muted">
+              {scope.assigned
+                ? "Showing machines assigned to you and the work on those machines."
+                : "No machines list you as the responsible engineer, so this workspace includes every machine you can access."}
+            </p>
+
+            <MechStats
+              items={[
+                {
+                  label: "Assigned machines",
+                  value: scope.machines.length,
+                  icon: <Boxes size={16} aria-hidden="true" />,
+                  note: `${flagged.length} need attention · ${scope.machines.length - assessed.length} not assessed`,
+                },
+                {
+                  label: "Open work orders",
+                  value: openOrders.length,
+                  icon: <ClipboardList size={16} aria-hidden="true" />,
+                  note: `${overdueOrders.length} overdue · ${openOrders.length - overdueOrders.length} within limit`,
+                },
+                {
+                  label: "Priority alerts",
+                  value: priority.alerts.length,
+                  icon: <TriangleAlert size={16} aria-hidden="true" />,
+                  note: confidenceNote,
+                },
+                {
+                  label: "Upcoming inspections",
+                  value: priority.inspections.length,
+                  icon: <CalendarClock size={16} aria-hidden="true" />,
+                  note: `${priority.overdue.length} past due · ${assessed.length} assessed`,
+                },
+              ]}
+            />
+
+            <div className="mech-split">
+              <MechPanel
+                title="Priority action queue"
+                subtitle="Deduplicated tasks ranked by urgency and asset criticality. Select an item to inspect."
+                actions={
+                  <MechTabs
+                    label="Filter the priority queue"
+                    value={queueTab}
+                    onChange={(key) => setQueueTab(key)}
+                    items={QUEUE_TABS.map((tab) => ({ key: tab.key, label: tab.label, count: tabCount(tab.key) }))}
+                  />
+                }
+              >
+                {visibleQueue.length ? (
+                  <div className="mech-rows mech-queue">
+                    {visibleQueue.map((item) => {
+                      const machine = item.machineId ? machineById.get(item.machineId) : undefined;
+                      return (
+                        <MechRow
+                          key={item.id}
+                          active={activeItem?.id === item.id}
+                          onClick={() => setSelectedId(item.id)}
+                          title={item.title}
+                          id={machine?.externalId ?? undefined}
+                          meta={item.detail}
+                          status={<Badge tone={item.tone}>{item.badge}</Badge>}
+                        />
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="mech-empty-line">
+                    Nothing in this bucket. New alerts, overdue work and due inspections rank themselves here.
+                  </p>
+                )}
+              </MechPanel>
+
+              <div className="mech-rail">
+                <article className="mech-rail-card">
+                  <div className="mech-rail-card__head">
+                    <div className="mech-subhead">
+                      <span className="mech-rail-label">Quick inspect</span>
+                      <h2 className="mech-rail-title">{activeMachine?.name ?? activeItem?.title ?? "No task selected"}</h2>
+                      <p className="mech-rail-sub">
+                        {activeMachine
+                          ? [activeMachine.model, activeMachine.location ?? assetProfile(activeMachine).productionLine].filter(Boolean).join(" · ")
+                          : "Select a queue item to see its machine."}
+                      </p>
                     </div>
-                  ) : <p className="workspace-muted">No machines are available in this organization.</p>}
-                </Card>
-                <Card title="My open work orders" headerAction={<Link className="workspace-text-link" to="/work-orders">Open orders <ArrowRight size={14} aria-hidden="true" /></Link>}>
-                  <TaskLinks items={priority.openOrders.slice(0, 4)} empty="No open work orders on these machines." />
-                </Card>
+                    {activeItem ? <Badge tone={activeItem.tone}>{activeItem.badge}</Badge> : null}
+                  </div>
+
+                  {activeMachine ? (
+                    <>
+                      <MechTiles
+                        items={[
+                          { label: "Plant ID", value: activeMachine.externalId ?? "Not recorded" },
+                          { label: "Criticality", value: `${activeMachine.criticality ?? "—"}/5` },
+                          { label: "Latest class", value: activeDiagnostic ? prettyFault(activeDiagnostic.faultClass) : "Not assessed" },
+                          { label: "Confidence", value: activeDiagnostic ? confidenceLabel(activeDiagnostic.confidence) : "—" },
+                        ]}
+                      />
+                      <div className="mech-note">
+                        {activeItem?.detail ?? "This machine has no open task."}
+                        <br />
+                        <strong>Model output is not a confirmed fault until verified.</strong>
+                      </div>
+                      <div className="mech-rail-actions">
+                        <Link className="btn btn--primary" to={activeItem?.href ?? "/work-orders"}>Open task</Link>
+                        <Link className="btn btn--secondary" to={`/diagnostics?machine=${activeMachine.id}`}>Diagnose</Link>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="workspace-muted">Alerts, overdue work and due inspections appear here with machine context.</p>
+                  )}
+                </article>
+
+                <MechPanel
+                  title="Follow-up"
+                  subtitle="Investigations and document revisions for these machines."
+                  actions={
+                    <MechTabs
+                      label="Filter follow-up records"
+                      value={railTab}
+                      onChange={setRailTab}
+                      items={[
+                        { key: "investigations", label: "Investigations", count: recentInvestigations.length },
+                        { key: "documents", label: "Docs", count: recentDocuments.length },
+                      ]}
+                    />
+                  }
+                >
+                  {railTab === "investigations" ? (
+                    recentInvestigations.length ? (
+                      <div className="mech-rows">
+                        {recentInvestigations.map((item) => (
+                          <Link key={item.id} to="/investigations" className="mech-row">
+                            <span>
+                              <span className="mech-row__title">{item.title}</span>
+                              <span className="mech-row__meta">
+                                {machineById.get(item.machineId)?.name ?? "Machine"} · {item.updatedAt ? new Date(item.updatedAt).toLocaleDateString() : "Time unavailable"}
+                              </span>
+                            </span>
+                            <Badge tone={item.status === "APPROVED" ? "success" : "warning"}>{item.status.replaceAll("_", " ")}</Badge>
+                          </Link>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="workspace-muted">Investigations you run will stay listed here.</p>
+                    )
+                  ) : documents.isPending ? (
+                    <Skeleton height="6rem" />
+                  ) : recentDocuments.length ? (
+                    <div className="mech-rows">
+                      {recentDocuments.map((doc) => (
+                        <Link key={doc.id} to={`/knowledge?document=${doc.id}`} className="mech-row">
+                          <span>
+                            <span className="mech-row__title">{doc.title}</span>
+                            <span className="mech-row__meta">
+                              {doc.documentType} · {doc.updatedAt ? new Date(doc.updatedAt).toLocaleDateString() : "Date unavailable"}
+                            </span>
+                          </span>
+                          <Badge tone="neutral">Rev {doc.version}</Badge>
+                        </Link>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="workspace-muted">Indexed manuals and procedures will appear here after they are uploaded.</p>
+                  )}
+                </MechPanel>
               </div>
             </div>
-            <div className="eng-trio">
-              <Card title="Priority alerts">
-                <TaskLinks items={priority.alerts} empty="No flagged machines or investigations waiting for review." />
-              </Card>
-              <Card title="Upcoming inspections">
-                <TaskLinks items={priority.inspections} empty="No inspections are coming due from the diagnostic dates on record." />
-              </Card>
-              <Card title="Overdue tasks">
-                <TaskLinks items={priority.overdue} empty="No overdue work orders or inspections." />
-              </Card>
-            </div>
-            <div className="eng-split eng-split--even">
-              <Card title="Recent investigations" headerAction={<Link className="workspace-text-link" to="/investigations">Investigation workspace <ArrowRight size={14} aria-hidden="true" /></Link>}>
-                {recentInvestigations.length ? (
-                  <div className="eng-list">
-                    {recentInvestigations.map((item) => (
-                      <Link key={item.id} to="/investigations" className="workspace-select-card">
+
+            <div className="mech-split mech-split--even">
+              <MechPanel
+                title="Open work orders"
+                subtitle="Field work on your machines."
+                actions={<Link className="workspace-text-link" to="/work-orders">All orders <ArrowRight size={14} aria-hidden="true" /></Link>}
+              >
+                {priority.openOrders.length ? (
+                  <div className="mech-rows mech-open-orders">
+                    {priority.openOrders.slice(0, 4).map((item) => (
+                      <Link key={item.id} to={item.href} className="mech-row">
                         <span>
-                          <strong>{item.title}</strong>
-                          <small>{machineById.get(item.machineId)?.name ?? "Machine"} · {item.updatedAt ? new Date(item.updatedAt).toLocaleString() : "Time unavailable"}</small>
+                          <span className="mech-row__title">{item.title}</span>
+                          <span className="mech-row__meta">{item.detail}</span>
                         </span>
-                        <Badge tone={item.status === "APPROVED" ? "success" : "warning"}>{item.status.replaceAll("_", " ")}</Badge>
+                        <Badge tone={item.tone}>{item.badge}</Badge>
                       </Link>
                     ))}
                   </div>
-                ) : <p className="workspace-muted">Investigations you run will stay listed here.</p>}
-              </Card>
-              <Card title="Recently updated documents" headerAction={<Link className="workspace-text-link" to="/knowledge">Knowledge explorer <ArrowRight size={14} aria-hidden="true" /></Link>}>
-                {documents.isPending ? <Skeleton height="8rem" /> : recentDocuments.length ? (
-                  <div className="eng-list">
-                    {recentDocuments.map((doc) => (
-                      <Link key={doc.id} to={`/knowledge?document=${doc.id}`} className="workspace-select-card">
+                ) : <p className="workspace-muted">No open work orders on these machines.</p>}
+              </MechPanel>
+
+              <MechPanel
+                title="Upcoming inspections"
+                subtitle="Machines whose last diagnostic is coming due."
+                actions={<Link className="workspace-text-link" to="/diagnostics">Diagnostics <ArrowRight size={14} aria-hidden="true" /></Link>}
+              >
+                {priority.inspections.length ? (
+                  <div className="mech-rows">
+                    {priority.inspections.map((item) => (
+                      <Link key={item.id} to={item.href} className="mech-row">
                         <span>
-                          <strong>{doc.title}</strong>
-                          <small>{doc.documentType} · {doc.updatedAt ? new Date(doc.updatedAt).toLocaleDateString() : "Date unavailable"}</small>
+                          <span className="mech-row__title">{item.title}</span>
+                          <span className="mech-row__meta">{item.detail}</span>
                         </span>
-                        <Badge tone="neutral">Rev {doc.version}</Badge>
+                        <Badge tone={item.tone}>{item.badge}</Badge>
                       </Link>
                     ))}
                   </div>
-                ) : <p className="workspace-muted">Indexed manuals and procedures will appear here after they are uploaded.</p>}
-              </Card>
+                ) : <p className="workspace-muted">No inspections are coming due from the diagnostic dates on record.</p>}
+              </MechPanel>
             </div>
+
             {scopedDiagnostics[0] ? (
               <p className="workspace-footnote">
+                <Gauge size={14} aria-hidden="true" />
                 Latest model class on record: {prettyFault(scopedDiagnostics[0].faultClass)} at {confidenceLabel(scopedDiagnostics[0].confidence)} model confidence. That score is not a confirmed fault.
               </p>
             ) : null}

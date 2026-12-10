@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ClipboardCheck, FileCheck2, Paperclip } from "lucide-react";
+import { FileCheck2, Paperclip } from "lucide-react";
 import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { useAuth } from "../auth/AuthProvider";
-import { Badge, Button, Card, EmptyState, ErrorState, Input, PageHeader, ResponsiveContainer, Select, Skeleton } from "../components/ui";
+import { MechHeader, MechPanel, MechTabs, MechTiles } from "../components/engineer/Mech";
+import { Badge, Button, EmptyState, ErrorState, Input, ResponsiveContainer, Select, Skeleton } from "../components/ui";
 import { assetProfile } from "../lib/admin";
 import { ApiClientError, apiMutate } from "../lib/api";
 import { INSPECTION_CHECKS, OUTCOMES, buildPriority, confidenceLabel, prettyFault, workingMachines } from "../lib/engineer";
@@ -41,6 +42,7 @@ export function WorkOrdersPage() {
   });
 
   const [selectedId, setSelectedId] = useState(() => searchParams.get("order") ?? "");
+  const [tab, setTab] = useState("overview");
   const [checked, setChecked] = useState<number[]>([]);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [notice, setNotice] = useState<string | null>(null);
@@ -70,9 +72,11 @@ export function WorkOrdersPage() {
   const latestDiagnostic = scopedDiagnostics.find((item) => item.machineId === machine?.id && item.status === "COMPLETED");
   const completed = scopedCases.filter((item) => item.status !== "OPEN").slice(0, 4);
   const currentOrder = openOrders.find((item) => item.id === `wo-${currentId}`) ?? null;
+  const overdueCount = openOrders.filter((item) => item.badge === "Overdue").length;
 
   function selectOrder(id: string) {
     setSelectedId(id);
+    setTab("overview");
     setChecked([]);
     setDraft(emptyDraft);
     setError(null);
@@ -114,6 +118,7 @@ export function WorkOrdersPage() {
       setDraft(emptyDraft);
       setChecked([]);
       setSelectedId("");
+      setTab("overview");
       await queryClient.invalidateQueries({ queryKey: ["workspace", "cases"] });
     } catch (reason) {
       setError(reason instanceof ApiClientError ? reason.message : "The completion could not be saved.");
@@ -128,36 +133,46 @@ export function WorkOrdersPage() {
 
   return (
     <ResponsiveContainer size="wide">
-      <PageHeader
+      <MechHeader
         eyebrow="Field execution"
+        meta={`${openOrders.length} open · ${overdueCount} overdue`}
         title="Work orders"
-        description="The work assigned to you, the machine behind it, the checklist that guards the inspection, and the record you submit when the work is done."
-        actions={<Link className="btn btn--secondary" to="/workspace">My workspace</Link>}
+        description="Select an assigned work order to review machine telemetry, complete the safety checklist, and log repairs."
+        actions={<Link className="btn btn--secondary" to="/workspace">Back to my work</Link>}
       />
-      <div className="eng-board">
+      <div className="mech-board">
         {notice ? <p className="workspace-success" role="status">{notice}</p> : null}
         {error ? <p className="workspace-error" role="alert">{error}</p> : null}
 
         {loading ? (
-          <div className="eng-split" aria-busy="true">
-            <Skeleton height="20rem" />
-            <Skeleton height="20rem" />
+          <div className="mech-split" aria-busy="true">
+            <Skeleton height="22rem" />
+            <Skeleton height="22rem" />
           </div>
         ) : failed ? (
-          <Card>
-            <ErrorState title="Work orders unavailable" description="Machines or maintenance cases could not be loaded." action={<Button variant="secondary" onClick={reload}>Retry</Button>} />
-          </Card>
+          <section className="mech-panel">
+            <div className="mech-panel__body">
+              <ErrorState title="Work orders unavailable" description="Machines or maintenance cases could not be loaded." action={<Button variant="secondary" onClick={reload}>Retry</Button>} />
+            </div>
+          </section>
         ) : (
           <>
-            <div className="eng-split">
-              <Card title={`Open work orders · ${openOrders.length}`} headerAction={<Badge tone={openOrders.length ? "warning" : "success"}>{openOrders.length ? "Open" : "Clear"}</Badge>}>
+            <div className="mech-split mech-split--wide">
+              <MechPanel
+                title={`Open work orders (${openOrders.length})`}
+                subtitle={scope.assigned ? "Assigned to you." : "Across the machines you can access."}
+                actions={<Badge tone={overdueCount ? "danger" : "success"}>{overdueCount ? `${overdueCount} overdue` : "On schedule"}</Badge>}
+              >
                 {openOrders.length ? (
-                  <div className="eng-list">
+                  <div className="mech-rows mech-open-orders">
                     {openOrders.map((item) => {
                       const id = item.id.replace("wo-", "");
                       return (
-                        <button key={item.id} type="button" className={`workspace-select-card${currentId === id ? " is-selected" : ""}`} onClick={() => selectOrder(id)}>
-                          <span><strong>{item.title}</strong><small>{item.detail}</small></span>
+                        <button key={item.id} type="button" className={`mech-row${currentId === id ? " is-active" : ""}`} onClick={() => selectOrder(id)}>
+                          <span>
+                            <span className="mech-row__title">{item.title}</span>
+                            <span className="mech-row__meta">{item.detail}</span>
+                          </span>
                           <Badge tone={item.tone}>{item.badge}</Badge>
                         </button>
                       );
@@ -166,126 +181,131 @@ export function WorkOrdersPage() {
                 ) : (
                   <EmptyState title="No open work orders" description="Orders raised from diagnostics and recorded incidents appear here, ranked by urgency and machine criticality." />
                 )}
-              </Card>
+              </MechPanel>
 
-              <div className="eng-stack">
+              <MechPanel
+                title={currentCase?.title ?? "Work order"}
+                subtitle={currentCase
+                  ? `${machine?.name ?? "Machine"} · criticality ${machine?.criticality ?? "—"}/5 · ${machine?.location ?? machineProfile?.productionLine ?? "Location not recorded"}`
+                  : "Choose an order to see the machine, the issue and the checklist."}
+                actions={currentOrder ? <Badge tone={currentOrder.tone}>{currentOrder.badge}</Badge> : null}
+              >
                 {currentCase ? (
                   <>
-                    <Card title="Work order" headerAction={currentOrder ? <Badge tone={currentOrder.tone}>{currentOrder.badge}</Badge> : null}>
+                    <MechTabs
+                      label="Work order sections"
+                      value={tab}
+                      onChange={setTab}
+                      items={[
+                        { key: "overview", label: "Overview & machine" },
+                        { key: "checklist", label: `Checklist (${checked.length}/${INSPECTION_CHECKS.length})` },
+                        { key: "record", label: "Record & complete" },
+                      ]}
+                    />
+
+                    {tab === "overview" ? (
                       <div className="stack">
-                        <div className="workspace-result-head">
-                          <span className="workspace-result-label">{machine?.name ?? "Machine"}</span>
-                          <strong>{currentCase.title}</strong>
-                          <p className="workspace-muted">
-                            {itemDetail(openOrders, currentId) ?? (currentCase.occurredAt ? new Date(currentCase.occurredAt).toLocaleDateString() : "Date not recorded")}
-                          </p>
-                        </div>
-                        {currentCase.description ? <p>{currentCase.description}</p> : <p className="workspace-muted">No issue description was recorded on this order.</p>}
+                        <p>{currentCase.description ?? "No issue description was recorded on this order."}</p>
                         {latestDiagnostic ? (
-                          <p className="workspace-callout">
-                            Latest model class: {prettyFault(latestDiagnostic.faultClass)} at {confidenceLabel(latestDiagnostic.confidence)} model confidence. This is a classifier score, not a confirmed fault.
+                          <p className="mech-note mech-note--accent">
+                            Machine {machine?.name ?? ""} reported <strong>{prettyFault(latestDiagnostic.faultClass)}</strong> at {confidenceLabel(latestDiagnostic.confidence)} model confidence.
+                            <br />
+                            Latest model class: {prettyFault(latestDiagnostic.faultClass)} (classifier score, not a confirmed fault).
                           </p>
                         ) : (
                           <p className="workspace-muted">No completed diagnostic is on record for this machine. Use diagnostics before you decide on a repair.</p>
                         )}
-                        <div className="row">
-                          <Link className="btn btn--primary" to={`/diagnostics?machine=${currentCase.machineId}`}>Run diagnostics</Link>
+                        <MechTiles
+                          items={[
+                            { label: "Plant ID", value: machine?.externalId ?? "Not recorded" },
+                            { label: "Model", value: machine?.model ?? "Not recorded" },
+                            { label: "Type", value: machine?.category.replaceAll("_", " ").toLowerCase() ?? "—" },
+                            { label: "Last diagnosed", value: dateOnly(latestDiagnostic?.createdAt, "Never") },
+                            { label: "Manufacturer", value: machine?.manufacturer ?? "Not recorded" },
+                            { label: "Installed", value: dateOnly(machineProfile?.installedAt) },
+                          ]}
+                        />
+                        <div className="mech-row-actions">
+                          <Link className="btn btn--secondary" to={`/diagnostics?machine=${currentCase.machineId}`}>Run diagnostics</Link>
                           <Link className="btn btn--secondary" to={`/machines/${currentCase.machineId}`}>Open machine</Link>
-                          {canWrite ? null : <p className="workspace-muted">Your role cannot complete work orders.</p>}
                         </div>
                       </div>
-                    </Card>
-                    <Card title="Machine record" headerAction={<Link className="workspace-text-link" to={`/diagnostics?machine=${currentCase.machineId}`}>Diagnose</Link>}>
-                      <dl className="workspace-details workspace-details--compact">
-                        <div><dt>Plant ID</dt><dd>{machine?.externalId ?? "Not recorded"}</dd></div>
-                        <div><dt>Type</dt><dd>{machine?.category.replaceAll("_", " ").toLowerCase() ?? "—"}</dd></div>
-                        <div><dt>Location</dt><dd>{machine?.location ?? machineProfile?.productionLine ?? "Not recorded"}</dd></div>
-                        <div><dt>Criticality</dt><dd>{machine?.criticality ?? "—"}/5</dd></div>
-                        <div><dt>Manufacturer</dt><dd>{machine?.manufacturer ?? "Not recorded"}</dd></div>
-                        <div><dt>Model</dt><dd>{machine?.model ?? "Not recorded"}</dd></div>
-                        <div><dt>Installed</dt><dd>{dateOnly(machineProfile?.installedAt)}</dd></div>
-                        <div><dt>Last diagnosed</dt><dd>{dateOnly(latestDiagnostic?.createdAt, "Never")}</dd></div>
-                      </dl>
-                    </Card>
+                    ) : null}
+
+                    {tab === "checklist" ? (
+                      <div className="stack">
+                        <ul className="eng-checklist">
+                          {INSPECTION_CHECKS.map((step, index) => (
+                            <li key={step} className={checked.includes(index) ? "is-checked" : undefined}>
+                              <input type="checkbox" id={`check-${index}`} checked={checked.includes(index)} onChange={() => toggleCheck(index)} />
+                              <label htmlFor={`check-${index}`}>
+                                <span>Step {index + 1}</span>
+                                <p>{step}</p>
+                              </label>
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="workspace-footnote">{checked.length} of {INSPECTION_CHECKS.length} steps recorded. The checklist is saved with the completion record.</p>
+                      </div>
+                    ) : null}
+
+                    {tab === "record" ? (
+                      <form className="stack" onSubmit={(event) => void submitCompletion(event)}>
+                        <label className="field">
+                          <span className="field__label">Observations from the inspection</span>
+                          <textarea className="control workspace-textarea" value={draft.observations} onChange={(event) => setDraft((value) => ({ ...value, observations: event.target.value }))} rows={3} maxLength={8000} placeholder="What you saw, heard or measured, and how it compares with the model class." />
+                        </label>
+                        <div className="workspace-form-grid">
+                          <Input label="Spare parts used" value={draft.parts} onChange={(event) => setDraft((value) => ({ ...value, parts: event.target.value }))} placeholder="e.g. Bearing 6205, 2 seals" />
+                          <Input label="Labour" value={draft.labor} onChange={(event) => setDraft((value) => ({ ...value, labor: event.target.value }))} placeholder="e.g. 2 fitters, 3.5 hours" />
+                        </div>
+                        <label className="field">
+                          <span className="field__label">Repair work performed</span>
+                          <textarea className="control workspace-textarea" value={draft.repair} onChange={(event) => setDraft((value) => ({ ...value, repair: event.target.value }))} rows={3} maxLength={8000} placeholder="Describe the work that was done." />
+                        </label>
+                        <label className="field">
+                          <span className="field__label">Supporting files</span>
+                          <input className="control workspace-file-input" type="file" multiple onChange={selectFiles} />
+                          <span className="field__hint">File names are written into the completion record. Binary upload is not enabled for work orders.</span>
+                        </label>
+                        {draft.attachments.length ? (
+                          <p className="workspace-file-summary"><Paperclip size={15} aria-hidden="true" />{draft.attachments.join(", ")}</p>
+                        ) : null}
+                        <Select label="Outcome" value={draft.outcome} options={OUTCOMES.map((value) => ({ value, label: value }))} onChange={(event) => setDraft((value) => ({ ...value, outcome: event.target.value }))} hint="Resolved, monitoring, or unresolved work." />
+                        <div className="row">
+                          <Button type="submit" loading={saving} disabled={!canWrite} leadingIcon={<FileCheck2 size={16} aria-hidden="true" />}>Submit completion</Button>
+                          {canWrite ? null : <span className="workspace-muted">Your role cannot complete work orders.</span>}
+                        </div>
+                        <p className="workspace-footnote">{OUTCOME_HINT}</p>
+                      </form>
+                    ) : null}
                   </>
                 ) : (
-                  <Card><EmptyState title="Nothing selected" description="Choose a work order to see the machine, the issue and the checklist." /></Card>
+                  <EmptyState title="Nothing selected" description="Choose a work order to see the machine, the issue and the checklist." />
                 )}
-              </div>
+              </MechPanel>
             </div>
 
-            <div className="eng-split eng-split--even">
-              <Card title="Inspection checklist" headerAction={<Badge tone="neutral">{checked.length}/{INSPECTION_CHECKS.length}</Badge>}>
-                {!currentCase ? (
-                  <p className="workspace-muted">Select a work order to load its checklist.</p>
-                ) : (
-                  <ul className="eng-checklist">
-                    {INSPECTION_CHECKS.map((step, index) => (
-                      <li key={step} className={checked.includes(index) ? "is-checked" : undefined}>
-                        <input
-                          type="checkbox"
-                          id={`check-${index}`}
-                          checked={checked.includes(index)}
-                          onChange={() => toggleCheck(index)}
-                        />
-                        <label htmlFor={`check-${index}`}>
-                          <span>Step {index + 1}</span>
-                          <p>{step}</p>
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Card>
-
-              <Card title="Record observations and repair" headerAction={<FileCheck2 size={18} aria-hidden="true" />}>
-                {!currentCase ? (
-                  <p className="workspace-muted">Select a work order to record your findings.</p>
-                ) : (
-                  <form className="stack" onSubmit={(event) => void submitCompletion(event)}>
-                    <label className="field">
-                      <span className="field__label">Observations from the inspection</span>
-                      <textarea className="control workspace-textarea" value={draft.observations} onChange={(event) => setDraft((value) => ({ ...value, observations: event.target.value }))} rows={3} maxLength={8000} placeholder="What you saw, heard or measured, and how it compares with the model class." />
-                    </label>
-                    <div className="workspace-form-grid">
-                      <Input label="Spare parts used" value={draft.parts} onChange={(event) => setDraft((value) => ({ ...value, parts: event.target.value }))} placeholder="e.g. Bearing 6205, 2 seals" />
-                      <Input label="Labour" value={draft.labor} onChange={(event) => setDraft((value) => ({ ...value, labor: event.target.value }))} placeholder="e.g. 2 fitters, 3.5 hours" />
-                    </div>
-                    <label className="field">
-                      <span className="field__label">Repair work performed</span>
-                      <textarea className="control workspace-textarea" value={draft.repair} onChange={(event) => setDraft((value) => ({ ...value, repair: event.target.value }))} rows={3} maxLength={8000} placeholder="Describe the work that was done." />
-                    </label>
-                    <label className="field">
-                      <span className="field__label">Supporting files</span>
-                      <input className="control workspace-file-input" type="file" multiple onChange={selectFiles} />
-                      <span className="field__hint">File names are written into the completion record. Binary upload is not enabled for work orders.</span>
-                    </label>
-                    {draft.attachments.length ? (
-                      <p className="workspace-file-summary"><Paperclip size={15} aria-hidden="true" />{draft.attachments.join(", ")}</p>
-                    ) : null}
-                    <Select label="Outcome" value={draft.outcome} options={OUTCOMES.map((value) => ({ value, label: value }))} onChange={(event) => setDraft((value) => ({ ...value, outcome: event.target.value }))} hint="Resolved, monitoring, or unresolved work." />
-                    <Button type="submit" loading={saving} disabled={!canWrite} leadingIcon={<FileCheck2 size={16} aria-hidden="true" />}>Submit completion</Button>
-                    <p className="workspace-footnote">{OUTCOME_HINT}</p>
-                  </form>
-                )}
-              </Card>
-            </div>
-
-            <Card title="Recently completed" headerAction={<Link className="workspace-text-link" to="/maintenance">Maintenance history</Link>}>
+            <MechPanel
+              title="Recently completed"
+              subtitle="Repairs recorded from this workspace."
+              actions={<Link className="workspace-text-link" to="/maintenance">Maintenance history</Link>}
+            >
               {completed.length ? (
-                <div className="workspace-card-grid workspace-card-grid--compact">
+                <div className="mech-cards mech-cards--three">
                   {completed.map((item) => (
-                    <article className="workspace-history-card" key={item.id}>
-                      <strong>{item.title}</strong>
-                      <span>{scope.machines.find((entry) => entry.id === item.machineId)?.name ?? "Machine"} · {item.resolvedAt ? new Date(item.resolvedAt).toLocaleDateString() : "Date not recorded"}</span>
-                      <small>{item.resolution ?? "No completion record saved"}</small>
+                    <article className="mech-card" key={item.id}>
+                      <div className="mech-card__head">
+                        <strong className="mech-card__title">{item.title}</strong>
+                        <Badge tone="success">Resolved</Badge>
+                      </div>
+                      <span className="mech-card__meta">{scope.machines.find((entry) => entry.id === item.machineId)?.name ?? "Machine"} · {item.resolvedAt ? new Date(item.resolvedAt).toLocaleDateString() : "Date not recorded"}</span>
+                      <p className="mech-card__box">{item.resolution ?? "No completion record saved"}</p>
                     </article>
                   ))}
                 </div>
-              ) : (
-                <p className="workspace-muted">Completed orders appear here with the repair you recorded.</p>
-              )}
-            </Card>
+              ) : <p className="workspace-muted">Completed orders appear here with the repair you recorded.</p>}
+            </MechPanel>
           </>
         )}
       </div>
@@ -297,8 +317,4 @@ function dateOnly(iso: string | null | undefined, fallback = "Not recorded"): st
   if (!iso) return fallback;
   const value = new Date(iso);
   return Number.isFinite(value.getTime()) ? value.toLocaleDateString() : fallback;
-}
-
-function itemDetail(items: { id: string; detail: string }[], id: string): string | null {
-  return items.find((item) => item.id === `wo-${id}`)?.detail ?? null;
 }

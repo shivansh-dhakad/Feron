@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Archive, Box, CircleDot, MapPin, Plus, Search, Wrench, Zap } from "lucide-react";
+import { Archive, Box, CircleDot, Plus, Search, Zap } from "lucide-react";
 import { useMemo, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { z } from "zod";
 import { useAuth } from "../auth/AuthProvider";
-import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingIndicator, PageHeader, ResponsiveContainer, Select } from "../components/ui";
+import { MechHeader, MechPanel, MechTiles } from "../components/engineer/Mech";
+import { Badge, Button, Card, EmptyState, ErrorState, Input, LoadingIndicator, ResponsiveContainer, Select } from "../components/ui";
 import { ApiClientError, apiMutate } from "../lib/api";
 import { CaseSchema, DiagnosticSchema, InvestigationSchema, MachineSchema, getData, listSchema } from "../lib/workspace";
 import { healthIndex, healthOf } from "../lib/admin";
@@ -96,6 +97,7 @@ export function MachinesPage() {
   const [statusFilter, setStatusFilter] = useState("active");
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyMachine);
+  const [selectedId, setSelectedId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -118,6 +120,9 @@ export function MachinesPage() {
     return true;
   }), [query.data?.items, search, categoryFilter, healthFilter, statusFilter, healthIdx]);
 
+  const active = filtered.find((machine) => machine.id === selectedId) ?? filtered[0] ?? null;
+  const activeHealth = active ? healthOf(active.id, healthIdx) : "not_assessed";
+
   async function createMachine(event: FormEvent) {
     event.preventDefault();
     setError(null);
@@ -138,50 +143,162 @@ export function MachinesPage() {
 
   return (
     <ResponsiveContainer size="wide">
-      <PageHeader eyebrow="Assets" title="Machine management" description="Browse organization assets and maintain machine identity, criticality, and location." actions={canWrite ? <Button leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={() => setShowForm((open) => !open)}>Add machine</Button> : undefined} />
-      <div className="stack">
+      <MechHeader
+        eyebrow="Assets"
+        meta={`Plant registry · ${filtered.length} of ${query.data?.items.length ?? 0} machines`}
+        title="Machine registry"
+        description="Search the asset register by name, plant ID, bay or model. Select a row to review its record."
+        actions={canWrite ? (
+          <Button leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={() => setShowForm((open) => !open)}>
+            {showForm ? "Close form" : "Add machine"}
+          </Button>
+        ) : undefined}
+      />
+      <div className="mech-board">
         {feedback ? <p className="workspace-success" role="status">{feedback}</p> : null}
         {error ? <p className="workspace-error" role="alert">{error}</p> : null}
+
         {showForm && canWrite ? (
-          <Card title="Register a machine">
+          <MechPanel title="Register a machine" subtitle="Identity, location and criticality are used to rank work and scope documents.">
             <form className="stack" onSubmit={(event) => void createMachine(event)}>
               <MachineFormFields value={form} onChange={setForm} />
               <div className="row"><Button type="submit" loading={saving}>Save machine</Button><Button variant="ghost" onClick={() => setShowForm(false)}>Cancel</Button></div>
             </form>
-          </Card>
+          </MechPanel>
         ) : null}
-        <div className="admin-toolbar">
-          <label className="workspace-search">
-            <Search size={17} aria-hidden="true" />
-            <span className="sr-only">Search machines</span>
-            <input className="control" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search machines, IDs, or locations" />
+
+        <div className="mech-toolbar">
+          <label className="mech-toolbar__search">
+            <span className="field__label">Search registry</span>
+            <span className="workspace-search">
+              <Search size={17} aria-hidden="true" />
+              <input className="control" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Machine name, plant ID, bay or model" />
+            </span>
           </label>
-          <Select label="Machine type" value={categoryFilter} options={[{ value: "", label: "All types" }, ...categoryOptions]} onChange={(event) => setCategoryFilter(event.target.value)} />
+          <Select label="Machine type" value={categoryFilter} options={[{ value: "", label: `All types (${query.data?.items.length ?? 0})` }, ...categoryOptions]} onChange={(event) => setCategoryFilter(event.target.value)} />
           <Select label="Condition" value={healthFilter} options={[{ value: "", label: "All conditions" }, { value: "healthy", label: "Healthy" }, { value: "attention", label: "Defective (flagged)" }, { value: "not_assessed", label: "Not assessed" }]} onChange={(event) => setHealthFilter(event.target.value)} />
           <Select label="Status" value={statusFilter} options={[{ value: "active", label: "Active" }, { value: "archived", label: "Archived" }, { value: "", label: "All" }]} onChange={(event) => setStatusFilter(event.target.value)} />
         </div>
-        {query.isPending ? <LoadingIndicator label="Loading organization machines" /> : query.isError ? <Card><ErrorState title="Machines could not be loaded" description="The machine list is unavailable. Retry the request." action={<Button variant="secondary" onClick={() => void query.refetch()}>Retry</Button>} /></Card> : filtered.length ? (
-          <div className="workspace-card-grid">
-            {filtered.map((machine) => {
-              const health = healthOf(machine.id, healthIdx);
-              return (
-                <Card key={machine.id} as="article" className="workspace-machine-card">
-                  <div className="workspace-card-heading">
-                    {categoryIcon(machine.category)}
-                    <div><h2>{machine.name}</h2><p>{machine.category.replaceAll("_", " ").toLowerCase()}</p></div>
-                    <Badge tone={machine.archivedAt ? "neutral" : HEALTH_TONE[health]}>{machine.archivedAt ? "Archived" : HEALTH_LABEL[health]}</Badge>
+
+        {query.isPending ? <LoadingIndicator label="Loading organization machines" /> : query.isError ? (
+          <Card><ErrorState title="Machines could not be loaded" description="The machine list is unavailable. Retry the request." action={<Button variant="secondary" onClick={() => void query.refetch()}>Retry</Button>} /></Card>
+        ) : filtered.length ? (
+          <div className="mech-split">
+            <MechPanel
+              title="Asset register"
+              subtitle={`${filtered.length} ${filtered.length === 1 ? "machine" : "machines"} match the current filters.`}
+            >
+              <div className="mech-table-wrap mech-asset-register workspace-table-desktop">
+                <table className="mech-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Asset &amp; ID</th>
+                      <th scope="col">Location</th>
+                      <th scope="col">Model / bearing</th>
+                      <th scope="col">Criticality</th>
+                      <th scope="col">Condition</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((machine) => {
+                      const health = healthOf(machine.id, healthIdx);
+                      return (
+                        <tr
+                          key={machine.id}
+                          data-clickable="true"
+                          className={active?.id === machine.id ? "is-active" : undefined}
+                          onClick={() => setSelectedId(machine.id)}
+                          tabIndex={0}
+                          onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedId(machine.id); } }}
+                        >
+                          <td>
+                            <span className="mech-table__strong">{machine.name}</span>
+                            <span className="mech-table__sub">{machine.externalId ?? "No plant ID"} · {machine.category.replaceAll("_", " ").toLowerCase()}</span>
+                          </td>
+                          <td>{machine.location ?? "Location not set"}</td>
+                          <td>{machine.model ?? "Not recorded"}</td>
+                          <td className="mech-table__num">{machine.criticality ?? "—"}/5</td>
+                          <td>
+                            <Badge tone={machine.archivedAt ? "neutral" : HEALTH_TONE[health]}>
+                              {machine.archivedAt ? "Archived" : HEALTH_LABEL[health]}
+                            </Badge>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="workspace-mobile-list">
+                {filtered.map((machine) => {
+                  const health = healthOf(machine.id, healthIdx);
+                  return (
+                    <button
+                      key={machine.id}
+                      type="button"
+                      className={`mech-row${active?.id === machine.id ? " is-active" : ""}`}
+                      onClick={() => setSelectedId(machine.id)}
+                    >
+                      <span>
+                        <span className="mech-row__title">{machine.name}<span className="mech-row__id">{machine.externalId ?? ""}</span></span>
+                        <span className="mech-row__meta">{machine.location ?? "Location not set"} · {machine.model ?? "Model not recorded"} · criticality {machine.criticality ?? "—"}/5</span>
+                      </span>
+                      <Badge tone={machine.archivedAt ? "neutral" : HEALTH_TONE[health]}>{machine.archivedAt ? "Archived" : HEALTH_LABEL[health]}</Badge>
+                    </button>
+                  );
+                })}
+              </div>
+            </MechPanel>
+
+            <div className="mech-rail">
+              {active ? (
+                <article className="mech-rail-card mech-asset-record">
+                  <div className="mech-rail-card__head">
+                    <div className="mech-subhead">
+                      <span className="mech-rail-label">Asset record</span>
+                      <h2 className="mech-rail-title">{active.name}</h2>
+                      <p className="mech-rail-sub">{active.location ?? "Location not set"}</p>
+                    </div>
+                    <Badge tone={active.archivedAt ? "neutral" : HEALTH_TONE[activeHealth]}>
+                      {active.archivedAt ? "Archived" : HEALTH_LABEL[activeHealth]}
+                    </Badge>
                   </div>
-                  <div className="workspace-machine-meta">
-                    <span><MapPin size={14} aria-hidden="true" />{machine.location || "Location not set"}</span>
-                    <span><Wrench size={14} aria-hidden="true" />Criticality {machine.criticality ?? "—"}/5</span>
+                  <MechTiles
+                    items={[
+                      { label: "Plant ID", value: active.externalId ?? "Not recorded" },
+                      { label: "Criticality", value: `${active.criticality ?? "—"}/5` },
+                      { label: "Manufacturer & model", value: [active.manufacturer, active.model].filter(Boolean).join(" · ") || "Not recorded" },
+                      { label: "Serial number", value: active.serialNumber ?? "Not recorded" },
+                    ]}
+                  />
+                  {canWrite ? <p className="mech-card__note">Use the machine page to edit identity, location or criticality.</p> : null}
+                  <div className="mech-rail-actions">
+                    <Link className="btn btn--primary" to={`/machines/${active.id}`}>Open machine</Link>
+                    <Link className="btn btn--secondary" to={`/diagnostics?machine=${active.id}`}>Diagnose</Link>
                   </div>
-                  <p className="workspace-muted">{[machine.manufacturer, machine.model, machine.serialNumber].filter(Boolean).join(" · ") || "No manufacturer or model recorded"}</p>
-                  <Link to={`/machines/${machine.id}`} className="workspace-text-link">Machine details <span aria-hidden="true">→</span></Link>
-                </Card>
-              );
-            })}
+                </article>
+              ) : (
+                <article className="mech-rail-card mech-asset-record">
+                  <span className="mech-rail-label">Asset record</span>
+                  <p className="workspace-muted">Select a machine in the register to see its record.</p>
+                </article>
+              )}
+              <MechPanel title="Registry scope" subtitle="Filters apply to this list only. Authorization stays server-side.">
+                <dl className="workspace-details workspace-details--compact">
+                  <div><dt>Total assets</dt><dd>{query.data?.items.length ?? 0}</dd></div>
+                  <div><dt>Matching</dt><dd>{filtered.length}</dd></div>
+                  <div><dt>Defective</dt><dd>{filtered.filter((machine) => healthOf(machine.id, healthIdx) === "attention").length}</dd></div>
+                  <div><dt>Not assessed</dt><dd>{filtered.filter((machine) => healthOf(machine.id, healthIdx) === "not_assessed").length}</dd></div>
+                </dl>
+              </MechPanel>
+            </div>
           </div>
-        ) : <Card><EmptyState title={search ? "No matching machines" : "No machines found"} description={search ? "Try a different search term." : "Adjust the filters, or create a machine record to organize diagnostics and maintenance history."} action={!search && canWrite ? <Button onClick={() => setShowForm(true)}>Add machine</Button> : undefined} /></Card>}
+        ) : (
+          <Card>
+            <EmptyState title={search ? "No matching machines" : "No machines found"} description={search ? "Try a different search term." : "Adjust the filters, or create a machine record to organize diagnostics and maintenance history."} action={!search && canWrite ? <Button onClick={() => setShowForm(true)}>Add machine</Button> : undefined} />
+          </Card>
+        )}
       </div>
     </ResponsiveContainer>
   );
@@ -257,11 +374,21 @@ export function MachineDetailPage() {
 
   return (
     <ResponsiveContainer size="wide">
-      <PageHeader eyebrow="Machine details" title={machine.name} description={`${machine.category.replaceAll("_", " ").toLowerCase()} · ${machine.location ?? "Location not set"}`} actions={<Link className="btn btn--secondary" to="/machines">All machines</Link>} />
-      <div className="stack">
+      <MechHeader
+        eyebrow="Machine details"
+        meta={`${machine.category.replaceAll("_", " ").toLowerCase()} · ${machine.archivedAt ? "archived" : "active"}`}
+        title={machine.name}
+        description={machine.location ?? "Location not set"}
+        actions={<div className="row"><Link className="btn btn--secondary" to={`/diagnostics?machine=${machine.id}`}>Diagnose</Link><Link className="btn btn--secondary" to="/machines">All machines</Link></div>}
+      />
+      <div className="mech-board">
         {feedback ? <p className="workspace-success" role="status">{feedback}</p> : null}
         {error ? <p className="workspace-error" role="alert">{error}</p> : null}
-        <Card title="Asset information" headerAction={<div className="row">{canWrite ? <Button size="sm" variant="secondary" onClick={startEditing}>Edit details</Button> : null}{canArchive && !machine.archivedAt ? <Button size="sm" variant="danger" leadingIcon={<Archive size={14} aria-hidden="true" />} onClick={() => void archiveMachine()}>Archive</Button> : null}</div>}>
+        <MechPanel
+          title="Asset information"
+          subtitle="Identity and criticality used across diagnostics, work orders and knowledge scope."
+          actions={<div className="row">{canWrite ? <Button size="sm" variant="secondary" onClick={startEditing}>Edit details</Button> : null}{canArchive && !machine.archivedAt ? <Button size="sm" variant="danger" leadingIcon={<Archive size={14} aria-hidden="true" />} onClick={() => void archiveMachine()}>Archive</Button> : null}</div>}
+        >
           {editing ? <form className="stack" onSubmit={(event) => void saveMachine(event)}><MachineFormFields value={form} onChange={setForm} /><div className="row"><Button type="submit" loading={saving}>Save changes</Button><Button variant="ghost" onClick={() => setEditing(false)}>Cancel</Button></div></form> : (
             <dl className="workspace-details">
               <div><dt>Status</dt><dd><Badge tone={machine.archivedAt ? "neutral" : "success"}>{machine.archivedAt ? "Archived" : "Active"}</Badge></dd></div>
@@ -272,22 +399,23 @@ export function MachineDetailPage() {
               <div><dt>Created</dt><dd>{machine.createdAt ? new Date(machine.createdAt).toLocaleDateString() : "Not available"}</dd></div>
             </dl>
           )}
-        </Card>
-        <div className="grid grid--2">
-          <Card title="Diagnostic history">
-            {historyQuery.isPending ? <LoadingIndicator label="Loading diagnostic history" /> : historyQuery.isError ? <ErrorState title="History unavailable" description="Try loading this machine history again." action={<Button variant="secondary" onClick={() => void historyQuery.refetch()}>Retry</Button>} /> : historyQuery.data?.diagnostics.length ? <ul className="workspace-record-list">{historyQuery.data.diagnostics.map((item) => <li key={item.id}><div><strong>{item.faultClass ?? item.status}</strong><small>{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Time unavailable"}</small></div><span>{item.confidence == null ? item.status : `${(item.confidence * 100).toFixed(1)}%`}</span></li>)}</ul> : <EmptyState title="No diagnostic history" description="Diagnostics for this machine will appear here." /> }
-          </Card>
-          <Card title="Sensor history">
-            {historyQuery.isPending ? <LoadingIndicator label="Loading sensor history" /> : historyQuery.isError ? <ErrorState title="History unavailable" description="Try loading this machine history again." action={<Button variant="secondary" onClick={() => void historyQuery.refetch()}>Retry</Button>} /> : historyQuery.data?.uploads.length ? <ul className="workspace-record-list">{historyQuery.data.uploads.map((item) => <li key={item.id}><div><strong>{item.fileName}</strong><small>{new Date(item.createdAt).toLocaleString()}</small></div><Badge tone={item.status === "READY" ? "success" : "warning"}>{item.status}</Badge></li>)}</ul> : <EmptyState title="No sensor files recorded" description="A diagnostic signal can be processed from the diagnostics workspace. Sensor source files are not retained by prediction." action={<Link className="btn btn--secondary" to="/diagnostics">Go to diagnostics</Link>} /> }
-          </Card>
+        </MechPanel>
+        <div className="mech-split mech-split--even">
+          <MechPanel title="Diagnostic history" subtitle="Model runs recorded for this machine.">
+            {historyQuery.isPending ? <LoadingIndicator label="Loading diagnostic history" /> : historyQuery.isError ? <ErrorState title="History unavailable" description="Try loading this machine history again." action={<Button variant="secondary" onClick={() => void historyQuery.refetch()}>Retry</Button>} /> : historyQuery.data?.diagnostics.length ? <ul className="workspace-record-list">{historyQuery.data.diagnostics.map((item) => <li key={item.id}><div><strong>{item.faultClass ?? item.status}</strong><small>{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Time unavailable"}</small></div><span>{item.confidence == null ? item.status : `${(item.confidence * 100).toFixed(1)}%`}</span></li>)}</ul> : <EmptyState title="No diagnostic history" description="Diagnostics for this machine will appear here." />}
+          </MechPanel>
+          <MechPanel title="Sensor history" subtitle="Uploaded traces, if any were indexed.">
+            {historyQuery.isPending ? <LoadingIndicator label="Loading sensor history" /> : historyQuery.isError ? <ErrorState title="History unavailable" description="Try loading this machine history again." action={<Button variant="secondary" onClick={() => void historyQuery.refetch()}>Retry</Button>} /> : historyQuery.data?.uploads.length ? <ul className="workspace-record-list">{historyQuery.data.uploads.map((item) => <li key={item.id}><div><strong>{item.fileName}</strong><small>{new Date(item.createdAt).toLocaleString()}</small></div><Badge tone={item.status === "READY" ? "success" : "warning"}>{item.status}</Badge></li>)}</ul> : <EmptyState title="No sensor files recorded" description="Sensor source files are not retained by prediction." action={<Link className="btn btn--secondary" to="/diagnostics">Go to diagnostics</Link>} />}
+          </MechPanel>
         </div>
-        <Card title="Related records">
-          {historyQuery.data ? <div className="workspace-card-grid workspace-card-grid--compact">
-            <div className="workspace-summary-tile"><strong>{historyQuery.data.maintenanceCases.length}</strong><span>Maintenance cases</span></div>
-            <div className="workspace-summary-tile"><strong>{historyQuery.data.investigations.length}</strong><span>Investigations</span></div>
-            <div className="workspace-summary-tile"><strong>{historyQuery.data.uploads.length}</strong><span>Sensor uploads</span></div>
+        <MechPanel title="Related records">
+          {historyQuery.data ? <div className="mech-tiles">
+            <div className="mech-tile"><dt>Maintenance cases</dt><dd>{historyQuery.data.maintenanceCases.length}</dd></div>
+            <div className="mech-tile"><dt>Investigations</dt><dd>{historyQuery.data.investigations.length}</dd></div>
+            <div className="mech-tile"><dt>Sensor uploads</dt><dd>{historyQuery.data.uploads.length}</dd></div>
+            <div className="mech-tile"><dt>Criticality</dt><dd>{machine.criticality ?? "—"}/5</dd></div>
           </div> : <LoadingIndicator label="Loading related records" />}
-        </Card>
+        </MechPanel>
       </div>
     </ResponsiveContainer>
   );

@@ -2,6 +2,6 @@
 export function roleHome(role: string | undefined): string {
   if (role === "ADMIN") return "/admin";
   if (role === "MAINTENANCE_ENGINEER") return "/workspace";
-  if (role === "ANALYST") return "/analytics/reliability";
+  if (role === "ANALYST") return "/analytics";
   return "/dashboard";
 }

@@ -41,6 +41,9 @@ export interface PriorityItem {
   badge: string;
   tone: "danger" | "warning" | "info" | "neutral" | "success";
   score: number;
+  /** Queue bucket used by the workspace tabs. */
+  group: "alert" | "overdue" | "scheduled" | "open";
+  machineId?: string;
 }
 
 export interface ReportFields {
@@ -300,6 +303,8 @@ export function buildPriority(input: {
         badge: "Attention",
         tone: "warning",
         score: 80 + weight * 20 + (diagnostic.confidence ?? 0) * 10,
+        group: "alert",
+        machineId: machine.id,
       });
     }
     if (!diagnostic || days >= INSPECTION_OVERDUE_DAYS) {
@@ -311,6 +316,8 @@ export function buildPriority(input: {
         badge: "Overdue inspection",
         tone: "danger",
         score: 90 + weight * 15,
+        group: "overdue",
+        machineId: machine.id,
       });
     } else if (days >= INSPECTION_DUE_DAYS && health !== "attention") {
       inspections.push({
@@ -321,6 +328,8 @@ export function buildPriority(input: {
         badge: "Inspection due",
         tone: "info",
         score: 30 + weight * 12 + days,
+        group: "scheduled",
+        machineId: machine.id,
       });
     }
   }
@@ -345,6 +354,8 @@ export function buildPriority(input: {
         badge: "Scheduled",
         tone: "neutral",
         score: 10 + criticalityOf(machine) * 5 - remaining,
+        group: "scheduled",
+        machineId: machine.id,
       });
     }
   }
@@ -361,6 +372,8 @@ export function buildPriority(input: {
       badge: "Review",
       tone: "info",
       score: 70 + weight * 18,
+      group: "alert",
+      machineId: item.machineId,
     });
   }
 
@@ -379,6 +392,8 @@ export function buildPriority(input: {
       badge: late ? "Overdue" : "Open",
       tone: late ? "danger" : "warning",
       score: (late ? 100 : 45) + weight * 16 + Math.min(days, 30),
+      group: late ? "overdue" : "open",
+      machineId: machine.id,
     };
     openOrders.push(row);
     if (late) overdue.push(row);
@@ -390,7 +405,7 @@ export function buildPriority(input: {
 
   const byScore = (items: PriorityItem[]) => [...items].sort((a, b) => b.score - a.score);
   return {
-    queue: queue.slice(0, 8),
+    queue,
     alerts: byScore(alerts).slice(0, 5),
     inspections: byScore(inspections).slice(0, 5),
     overdue: byScore(overdue).slice(0, 5),

@@ -17,6 +17,11 @@ const load = {
   settings: () => import("../pages/SettingsPage"),
   cacheAnalytics: () => import("../pages/CacheAnalyticsPage"),
   reliability: () => import("../pages/ReliabilityAnalyticsPage"),
+  analyticsOverview: () => import("../pages/AnalyticsOverviewPage"),
+  analyticsFleet: () => import("../pages/AnalyticsFleetPage"),
+  analyticsFaults: () => import("../pages/AnalyticsFaultsPage"),
+  analyticsRisk: () => import("../pages/AnalyticsRiskPage"),
+  analyticsModel: () => import("../pages/AnalyticsModelPage"),
   adminOverview: () => import("../pages/AdminOverviewPage"),
   adminAssets: () => import("../pages/AdminAssetsPage"),
   adminWorkOrders: () => import("../pages/AdminWorkOrdersPage"),
@@ -41,6 +46,11 @@ export const ReportsPage = lazy(async () => ({ default: (await load.reports()).R
 export const SettingsPage = lazy(async () => ({ default: (await load.settings()).SettingsPage }));
 export const CacheAnalyticsPage = lazy(async () => ({ default: (await load.cacheAnalytics()).CacheAnalyticsPage }));
 export const ReliabilityAnalyticsPage = lazy(async () => ({ default: (await load.reliability()).ReliabilityAnalyticsPage }));
+export const AnalyticsOverviewPage = lazy(async () => ({ default: (await load.analyticsOverview()).AnalyticsOverviewPage }));
+export const AnalyticsFleetPage = lazy(async () => ({ default: (await load.analyticsFleet()).AnalyticsFleetPage }));
+export const AnalyticsFaultsPage = lazy(async () => ({ default: (await load.analyticsFaults()).AnalyticsFaultsPage }));
+export const AnalyticsRiskPage = lazy(async () => ({ default: (await load.analyticsRisk()).AnalyticsRiskPage }));
+export const AnalyticsModelPage = lazy(async () => ({ default: (await load.analyticsModel()).AnalyticsModelPage }));
 export const AdminOverviewPage = lazy(async () => ({ default: (await load.adminOverview()).AdminOverviewPage }));
 export const AdminAssetsPage = lazy(async () => ({ default: (await load.adminAssets()).AdminAssetsPage }));
 export const AdminWorkOrdersPage = lazy(async () => ({ default: (await load.adminWorkOrders()).AdminWorkOrdersPage }));
@@ -67,13 +77,11 @@ const ROUTE_PRELOADS: Record<string, () => Promise<unknown>> = {
   "/reports": load.reports,
   "/settings": load.settings,
   "/analytics/cache": load.cacheAnalytics,
-  "/analytics/reliability": load.reliability,
-  "/analytics/faults": load.reliability,
-  "/analytics/risk": load.reliability,
-  "/analytics/model": load.reliability,
-  "/analytics/signals": load.reliability,
-  "/analytics/maintenance": load.reliability,
-  "/analytics/failure": load.reliability,
+  "/analytics": load.analyticsOverview,
+  "/analytics/fleet": load.analyticsFleet,
+  "/analytics/faults": load.analyticsFaults,
+  "/analytics/risk": load.analyticsRisk,
+  "/analytics/model": load.analyticsModel,
   "/admin/assets": load.adminAssets,
   "/admin/work-orders": load.adminWorkOrders,
   "/admin/team": load.adminTeam,
