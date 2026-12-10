@@ -33,7 +33,7 @@ Replace every `CHANGE_ME`. Set `DATABASE_URL` to the direct PostgreSQL connectio
 ## 2. Configure Supabase and external services
 
 1. Create a Supabase project and copy its **direct PostgreSQL** connection string into `DATABASE_URL`.
-2. Set `REDIS_URL` and `QDRANT_URL` for your externally hosted services. For local API development only, `REDIS_URL` may be blank or unreachable: the API uses process memory for its session cache and rate limits, which reset when the API restarts. Session records themselves remain in PostgreSQL. Production requires a reachable Redis or Valkey service; Redis is included in production readiness checks.
+2. Set `REDIS_URL` and `QDRANT_URL` for your externally hosted services. Use `redis://` for a plain (non-TLS) endpoint and `rediss://` only when the provider requires TLS. For local API development only, `REDIS_URL` may be blank or unreachable: the API uses process memory for its session cache and rate limits, which reset when the API restarts. Session records themselves remain in PostgreSQL. Production requires a reachable Redis or Valkey service; Redis is included in production readiness checks.
 3. Keep these services private or restrict their network access to the API and ML deployments.
 
 ## 3. Install and migrate
@@ -55,7 +55,7 @@ python -m venv .venv
 .venv/bin/pip install -e ".[dev]"      # Windows: .venv\Scripts\pip
 ```
 
-LangGraph is part of the service dependencies. The heavy model/retrieval stack (PyTorch, LightGBM, Sentence Transformers, Qdrant client, BM25) remains an optional extra, `pip install -e ".[ml]"`. Ollama must be running locally with the configured model pulled; OpenAI and Gemini require their API credentials.
+LangGraph is part of the service dependencies. The heavy model/retrieval stack (PyTorch, LightGBM, Sentence Transformers, Qdrant client, BM25) remains an optional extra, `pip install -e ".[ml]"`. Ollama must be running locally with the configured model pulled (for example, `ollama pull qwen3:8b`); set `LLM_MODEL` to the pulled model name. OpenAI and Gemini require their API credentials.
 
 ## 5. Run
 
