@@ -35,22 +35,27 @@ class RagService:
         self.cache = cache or RedisCache(settings)
         self._encoder: Any = None; self._reranker: Any = None; self._qdrant: Any = None
 
+    def _qdrant_client(self) -> Any:
+        if self._qdrant is None:
+            from qdrant_client import QdrantClient
+            self._qdrant = QdrantClient(url=self.settings.qdrant_url, api_key=self.settings.qdrant_api_key)
+        return self._qdrant
+
     def _models(self) -> tuple[Any, Any, Any]:
         if self._encoder is None:
             from sentence_transformers import CrossEncoder, SentenceTransformer
-            from qdrant_client import QdrantClient
             self._encoder = SentenceTransformer(self.settings.rag_embedding_model)
             self._reranker = CrossEncoder(self.settings.rag_reranker_model)
-            self._qdrant = QdrantClient(url=self.settings.qdrant_url, api_key=self.settings.qdrant_api_key)
+            qdrant = self._qdrant_client()
             from qdrant_client.models import Distance, PayloadSchemaType, VectorParams
             collection = self.settings.rag_collection_name
-            if not self._qdrant.collection_exists(collection):
-                self._qdrant.create_collection(collection, vectors_config=VectorParams(size=self.settings.rag_embedding_dimensions, distance=Distance.COSINE))
+            if not qdrant.collection_exists(collection):
+                qdrant.create_collection(collection, vectors_config=VectorParams(size=self.settings.rag_embedding_dimensions, distance=Distance.COSINE))
             # Filtering on an unindexed payload field is rejected by strict Qdrant deployments.
-            schema = self._qdrant.get_collection(collection).payload_schema or {}
+            schema = qdrant.get_collection(collection).payload_schema or {}
             for field in ("organization_id", "document_id"):
                 if field not in schema:
-                    self._qdrant.create_payload_index(collection, field_name=field, field_schema=PayloadSchemaType.KEYWORD)
+                    qdrant.create_payload_index(collection, field_name=field, field_schema=PayloadSchemaType.KEYWORD)
         return self._encoder, self._reranker, self._qdrant
 
     def ingest(self, content: bytes, filename: str, content_type: str, organization_id: str, title: str | None, revision: str, metadata: dict[str, Any]) -> Status:
@@ -122,7 +127,42 @@ class RagService:
             avoided_provider_call=True,
         )
         from qdrant_client.models import PointStruct
-        client.upsert(self.settings.rag_collection_name, [PointStruct(id=chunk.id, vector=vector, payload={"document_id": chunk.document_id, "organization_id": chunk.organization_id, "title": chunk.title, "revision": chunk.revision, "page": chunk.page, "section": chunk.section, "text": chunk.text, **chunk.metadata}) for chunk, vector in zip(chunks, vectors, strict=True)])
+        client.upsert(self.settings.rag_collection_name, [PointStruct(id=chunk.id, vector=vector, payload=self._payload(chunk)) for chunk, vector in zip(chunks, vectors, strict=True)])
+
+    @staticmethod
+    def _payload(chunk: Chunk) -> dict[str, Any]:
+        # Trusted fields come last so user metadata cannot change the tenant, document, or text.
+        return {
+            **chunk.metadata,
+            "document_id": chunk.document_id,
+            "organization_id": chunk.organization_id,
+            "title": chunk.title,
+            "revision": chunk.revision,
+            "page": chunk.page,
+            "section": chunk.section,
+            "text": chunk.text,
+        }
+
+    def delete_document(self, document_id: str, organization_id: str) -> dict[str, int | str]:
+        """Remove one organization's document vectors and its in-process chunks."""
+        from qdrant_client.models import FieldCondition, Filter, FilterSelector, MatchValue
+        client = self._qdrant_client()
+        client.delete(
+            collection_name=self.settings.rag_collection_name,
+            points_selector=FilterSelector(
+                filter=Filter(
+                    must=[
+                        FieldCondition(key="organization_id", match=MatchValue(value=organization_id)),
+                        FieldCondition(key="document_id", match=MatchValue(value=document_id)),
+                    ]
+                )
+            ),
+        )
+        removed = len(self.chunks.pop(document_id, []))
+        self.documents.pop(document_id, None)
+        for category in ("embedding", "dense_retrieval", "hybrid_retrieval"):
+            self.cache.invalidate(category, organization_id)
+        return {"documentId": document_id, "deletedChunks": removed}
 
     def search(
         self,

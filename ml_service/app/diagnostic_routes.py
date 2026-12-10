@@ -3,10 +3,15 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.diagnostics import ModelService
+from app.internal_auth import require_internal_token
 from app.model_routes import get_model_service
 from app.schemas import ApiMeta, ApiSuccess, PredictionData, PredictionRequest
 
-router = APIRouter(prefix="/api/v1/diagnostics", tags=["diagnostics"])
+router = APIRouter(
+    prefix="/api/v1/diagnostics",
+    tags=["diagnostics"],
+    dependencies=[Depends(require_internal_token)],
+)
 
 
 def _data(result: object) -> PredictionData:

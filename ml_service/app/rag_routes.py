@@ -1,26 +1,13 @@
-import hmac
 import json
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from app.config import Settings, get_settings
+from app.internal_auth import require_internal_token
 from app.rag import RagService
 from app.schemas import ApiMeta, ApiSuccess, RagSearchRequest
-
-
-async def require_internal_token(
-    settings: Annotated[Settings, Depends(get_settings)],
-    internal_token: Annotated[str | None, Header(alias="x-feron-internal-token")] = None,
-) -> None:
-    configured_token = settings.investigation_internal_token
-    if configured_token is None:
-        raise HTTPException(status_code=503, detail="Internal RAG access is not configured")
-    if not internal_token or not hmac.compare_digest(
-        internal_token, configured_token.get_secret_value()
-    ):
-        raise HTTPException(status_code=401, detail="Internal service authentication required")
 
 
 router = APIRouter(
@@ -56,6 +43,22 @@ async def status(document_id: str, request: Request, rag: Annotated[RagService, 
     item = rag.documents.get(document_id)
     if item is None: raise HTTPException(404, "Document not found")
     return ApiSuccess(data={"documentId": item.document_id, "status": item.status, "checksum": item.checksum, "revision": item.revision, "chunks": item.chunks, "error": item.error}, meta=ApiMeta(requestId=request.state.request_id))
+
+
+@router.delete("/documents/{document_id}")
+async def delete_document(
+    document_id: str,
+    request: Request,
+    organization_id: Annotated[str, Query(min_length=1, max_length=100)],
+    rag: Annotated[RagService, Depends(service)] = None,
+) -> ApiSuccess[dict[str, object]]:
+    try:
+        result = await run_in_threadpool(rag.delete_document, document_id, organization_id)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(503, "Vector database is unavailable") from exc
+    return ApiSuccess(data=result, meta=ApiMeta(requestId=request.state.request_id))
 
 
 @router.post("/search")

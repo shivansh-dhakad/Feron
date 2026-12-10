@@ -3,9 +3,14 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.diagnostics import ModelService, model_service
+from app.internal_auth import require_internal_token
 from app.schemas import ApiMeta, ApiSuccess, ModelInfo
 
-router = APIRouter(prefix="/api/v1/models", tags=["models"])
+router = APIRouter(
+    prefix="/api/v1/models",
+    tags=["models"],
+    dependencies=[Depends(require_internal_token)],
+)
 
 
 def get_model_service() -> ModelService:
