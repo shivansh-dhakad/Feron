@@ -92,3 +92,8 @@ export function preloadRoute(to: string) {
     .find((route) => path === route || path.startsWith(`${route}/`));
   if (key) void ROUTE_PRELOADS[key]!();
 }
+export const AnalyticsOverviewPage = ReliabilityAnalyticsPage;
+export const AnalyticsFleetPage = ReliabilityAnalyticsPage;
+export const AnalyticsFaultsPage = ReliabilityAnalyticsPage;
+export const AnalyticsRiskPage = ReliabilityAnalyticsPage;
+export const AnalyticsModelPage = ReliabilityAnalyticsPage;
