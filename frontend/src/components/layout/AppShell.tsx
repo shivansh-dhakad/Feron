@@ -128,7 +128,7 @@ function Nav({ onNavigate, authenticated, label }: { onNavigate?: () => void; au
   const active = activeSection([...primary, ...account], pathname);
   return (
     <nav className="nav" aria-label={label}>
-      {authenticated ? <p className="nav__section-label">{role === "ANALYST" ? "Analytics" : role === "ADMIN" ? "Administration" : "Workspace"}</p> : null}
+      {authenticated ? <p className="nav__section-label">{role === "ADMIN" ? "Administration" : role === "ANALYST" ? "Analytics" : "Workspace"}</p> : null}
       {primary.map(({ to, label: text, icon: Icon }) => (
         <Link key={to} to={to} className="nav__link" aria-current={to === active ? "page" : undefined} onClick={onNavigate}>
           <Icon size={18} aria-hidden="true" />

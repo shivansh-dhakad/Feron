@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Activity, ArrowRight, Cpu, FileCheck2, Search } from "lucide-react";
+import { ArrowRight, Activity, Cpu, FileCheck2, Search } from "lucide-react";
 import { track } from "../../lib/analytics";
 import { AnimatedContent, Badge } from "../ui";
 
