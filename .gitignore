@@ -1,0 +1,23 @@
+# JavaScript dependencies
+node_modules/
+
+# Python environments and generated files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local secrets and configuration
+.env
+.env.*
+!.env.example
+
+# Build output and logs
+dist/
+build/
+coverage/
+*.log
