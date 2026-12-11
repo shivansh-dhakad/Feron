@@ -63,6 +63,7 @@ describe("Authentication and RBAC frontend", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     localStorage.clear();
+    sessionStorage.clear();
   });
 
   it("redirects unauthenticated users from protected /profile route to /login", async () => {

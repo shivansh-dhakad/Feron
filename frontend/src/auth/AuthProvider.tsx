@@ -19,6 +19,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from "react";
 import { ApiClientError, apiGet, apiMutate, setCsrfToken } from "../lib/api";
 import type { DemoLoginAccount } from "./demo-accounts";
+import { clearSignedOut, markSignedOut } from "./logout-redirect";
 
 export const authKeys = {
   me: ["auth", "me"] as const,
@@ -85,6 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (input: LoginRequest): Promise<AuthStateData> => {
       const res = await apiMutate("POST", "/auth/login", { schema: AuthResponseSchema, body: input });
+      clearSignedOut();
       await queryClient.cancelQueries({ queryKey: authKeys.me });
       applyAuth(res.data);
       await queryClient.invalidateQueries({ queryKey: ["org"] });
@@ -99,6 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         schema: AuthResponseSchema,
         body: { account },
       });
+      clearSignedOut();
       await queryClient.cancelQueries({ queryKey: authKeys.me });
       applyAuth(res.data);
       await queryClient.invalidateQueries({ queryKey: ["org"] });
@@ -137,6 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async (): Promise<void> => {
+    markSignedOut();
     try {
       await apiMutate("POST", "/auth/logout", { schema: MessageResponseSchema });
     } finally {

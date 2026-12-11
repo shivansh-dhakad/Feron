@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AlertCircle, CheckCircle2, LogIn, Mail } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
 import { DEMO_LOGIN_OPTIONS, type DemoLoginAccount } from "../auth/demo-accounts";
+import { wasSignedOut } from "../auth/logout-redirect";
 import { Button, Card, Input, PageHeader, ResponsiveContainer } from "../components/ui";
 import { ApiClientError } from "../lib/api";
 import { roleHome } from "../lib/home";
@@ -12,7 +13,12 @@ export function LoginPage() {
   const { login, loginDemo, resendVerification, isLoading, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? "/dashboard";
+  // A page that sent an unauthenticated visitor here is only restored when the
+  // session simply expired. After a deliberate sign out the next user starts at
+  // their own role home page instead of the previous user's last page.
+  const [signedOut] = useState(wasSignedOut);
+  const requestedFrom = (location.state as { from?: string } | null)?.from;
+  const from = requestedFrom && !signedOut ? requestedFrom : "/dashboard";
 
   /** Each role lands on its own home when no protected page sent it here. */
   function landingFor(role: string | undefined): string {

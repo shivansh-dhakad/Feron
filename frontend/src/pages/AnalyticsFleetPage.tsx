@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { ArrowUpDown } from "lucide-react";
 import { Badge, Button, Card, EmptyState, ErrorState, LoadingIndicator, PageHeader, ResponsiveContainer } from "../components/ui";
 import { AnalyticsFilterBar } from "../components/analytics/AnalyticsFilterBar";
-import { SavedViewsControl } from "../components/analytics/SavedViewsControl";
 import { MachineDrawer } from "../components/analytics/MachineDrawer";
 import { useReliabilityData } from "../lib/useReliabilityData";
 
@@ -59,9 +58,8 @@ export function AnalyticsFleetPage() {
 
   return (
     <ResponsiveContainer size="wide">
-      <PageHeader eyebrow="Fleet explorer" title="Machine risk explorer" description="Sortable risk table with side-by-side comparison for up to three machines." />
+      <PageHeader eyebrow="Fleet explorer" title="Machine risk explorer" description="Sortable fleet risk ranking with side-by-side comparison for up to three machines." />
       <AnalyticsFilterBar machines={machines} lines={lines} faultClasses={faultClasses} />
-      <SavedViewsControl page="/analytics/fleet" />
       {query.isPending ? (
         <LoadingIndicator label="Loading fleet data" />
       ) : query.isError ? (
@@ -70,7 +68,7 @@ export function AnalyticsFleetPage() {
         <Card><EmptyState title="No fleet data" description="Run diagnostics to populate risk ranking." /></Card>
       ) : (
         <div className="stack">
-          <Card title="Machine comparison">
+          <Card title="Machine comparison" headerAction={<span className="rel-row__value">{selectedRows.length} / 3 selected</span>}>
             {selectedRows.length ? (
               <div className="workspace-table-desktop">
                 <table className="rel-table">
@@ -89,12 +87,12 @@ export function AnalyticsFleetPage() {
                   </tbody>
                 </table>
               </div>
-            ) : <p className="workspace-muted">Select up to three machines from the table below.</p>}
+            ) : <p className="workspace-muted">Select up to three machines from the table below to compare flags and cases.</p>}
           </Card>
 
-          <Card title="Risk ranking">
+          <Card title="Risk ranking" headerAction={<span className="rel-row__value">{rows.length} ranked machines</span>}>
             {rows.length ? (
-              <>
+              <div className="rel-scroll">
                 <div className="workspace-table-desktop">
                   <table className="rel-table">
                     <thead>
@@ -136,7 +134,7 @@ export function AnalyticsFleetPage() {
                     </div>
                   ))}
                 </div>
-              </>
+              </div>
             ) : <EmptyState title="No machines to rank" description="Risk ranking needs completed diagnostics or maintenance records." />}
           </Card>
         </div>
