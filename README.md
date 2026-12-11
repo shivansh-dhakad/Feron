@@ -25,7 +25,7 @@ Rotating-equipment troubleshooting is slowed by fragmented records and manual ha
 
 ## Architecture diagram
 
-![FERON service architecture](docs/architecture.svg)
+![FERON architecture](docs/architecture.png)
 
 The [architecture notes](docs/architecture.md) describe service boundaries and request/data flows in more detail.
 
